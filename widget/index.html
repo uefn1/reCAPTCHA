@@ -12,22 +12,30 @@
   <main id="botguard" class="botguard" data-theme="auto" data-size="normal">
     <section class="check-view" aria-label="BotGuard">
       <button id="start" class="check-button" type="button" aria-describedby="description">
-        <span class="checkbox" aria-hidden="true"></span>
+        <span class="checkbox" aria-hidden="true"><span class="checkmark"></span><span class="spinner"></span></span>
         <span id="description">私はロボットではありません</span>
       </button>
-      <span class="brand"><strong>BotGuard</strong><small>プライバシーに配慮した確認</small></span>
+      <span class="brand" aria-label="BotGuard">
+        <span class="brand-mark" aria-hidden="true">盾</span>
+        <strong>BotGuard</strong>
+        <small>プライバシー - 利用規約</small>
+      </span>
     </section>
     <section id="challenge" class="challenge" hidden aria-labelledby="challenge-title">
-      <div class="challenge-head">
-        <p class="eyebrow">BOTGUARD CHALLENGE</p>
-        <h1 id="challenge-title">指示に合う図形をすべて選択してください</h1>
-        <p id="instruction" class="instruction"></p>
-      </div>
-      <div id="tiles" class="tiles" role="group" aria-label="チャレンジの選択肢"></div>
-      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
-      <div class="challenge-actions">
-        <button id="refresh" class="secondary" type="button">新しい問題</button>
-        <button id="verify" class="primary" type="button">確認</button>
+      <div class="challenge-dialog">
+        <header class="challenge-head">
+          <div class="challenge-copy">
+            <p class="eyebrow">BOTGUARD SECURITY CHECK</p>
+            <h1 id="challenge-title">画像を選択してください</h1>
+            <p id="instruction" class="instruction"></p>
+          </div>
+          <button id="refresh" class="refresh" type="button" aria-label="新しい問題">↻</button>
+        </header>
+        <div id="tiles" class="tiles" role="group" aria-label="チャレンジの選択肢"></div>
+        <div class="challenge-footer">
+          <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+          <button id="verify" class="primary" type="button">確認</button>
+        </div>
       </div>
     </section>
     <p id="status" class="status" role="status" aria-live="polite"></p>
