@@ -127,9 +127,7 @@ function verify() {
   } else {
     $("#feedback").textContent = t().failed;
     messenger.send("failed", { reason: "incorrect" });
-    // Generate a fresh challenge after each failed attempt.
-    setState(STATES.FAILED);
-    begin();
+    // Keep the same challenge so the attempt counter cannot be reset by retries.
   }
 }
 function applySettings(next) {
