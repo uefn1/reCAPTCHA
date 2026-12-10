@@ -57,7 +57,7 @@
     frame.referrerPolicy = "strict-origin";
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
     frame.setAttribute("scrolling", "no");
-    frame.style.cssText = "display:block;width:100%;height:128px;border:0;overflow:hidden";
+    frame.style.cssText = "display:block;width:302px;max-width:100%;height:80px;border:0;overflow:hidden";
     if (p.tabindex !== undefined || data.tabindex !== undefined) {
       frame.tabIndex = Number(p.tabindex !== undefined ? p.tabindex : data.tabindex) || 0;
     }
