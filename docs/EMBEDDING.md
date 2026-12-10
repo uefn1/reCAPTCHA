@@ -89,7 +89,7 @@ widget.botguard.setOptions({
   src="https://uefn1.github.io/reCAPTCHA/widget/?theme=auto&lang=ja&size=normal"
   title="BotGuard human verification"
   width="340"
-  height="104"
+  height="128"
   loading="lazy"
   referrerpolicy="strict-origin"
   sandbox="allow-scripts allow-same-origin"
