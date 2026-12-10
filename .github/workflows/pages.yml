@@ -35,6 +35,7 @@ jobs:
       - name: JavaScript syntax checks
         run: |
           find assets/js -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --check api.js
       - name: Ensure no remote runtime dependencies
         run: |
           if grep -RInE '(https?://|//)[^"'"'"' ]+\.(js|css|woff2?)([?"'"'"' ]|$)' --include='*.html' --include='*.css' --include='*.js' .; then
