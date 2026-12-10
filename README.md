@@ -1,26 +1,25 @@
 # BotGuard
 
-BotGuard は GitHub Pages で配信する、iframe 埋め込み型の軽量な CAPTCHA 風ボット抑止ウィジェットです。
-
-> **重要:** 判定はブラウザー内で完結します。成功通知は改ざん可能であり、サーバー認証・認可の代替にはなりません。
+BotGuard は GitHub Pages で配信する、iframe 埋め込み型の CAPTCHA 風ボット抑止ウィジェットです。
 
 ## 埋め込み
 
-最短のコードは次の 2 行です。
+reCAPTCHA に近い形式で設置できます。
 
 ```html
-<div data-botguard></div>
-<script src="https://uefn1.github.io/reCAPTCHA/assets/js/embed.js" defer></script>
+<div
+  class="g-recaptcha"
+  data-sitekey="YOUR_PUBLIC_SITE_KEY"
+  data-callback="onCaptchaVerified"
+></div>
+<script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
 ```
 
-表示設定、イベント通知、JavaScript API、直接 iframe を使う方法は [埋め込みガイド](docs/EMBEDDING.md) を参照してください。
+詳細は [埋め込みガイド](docs/EMBEDDING.md) を参照してください。
 
-## 設定
+## API
 
-- テーマ: `light` / `dark` / `auto`
-- 言語: `ja` / `en`
-- サイズ: `compact` / `normal`
-- 起動モード: `checkbox` / `challenge`
+`grecaptcha.render()`、`grecaptcha.reset()`、`grecaptcha.getResponse()`、`grecaptcha.ready()` の基本 API に対応します。
 
 ## 開発・テスト
 
@@ -29,9 +28,9 @@ Node.js 20 以降で実行します。外部パッケージは不要です。
 ```sh
 node --test tests/unit/*.test.mjs
 node --check assets/js/widget.js
-node --check assets/js/embed.js
+node --check api.js
 ```
 
-## プライバシーと制約
+## 制約
 
-実行時に外部 API、CDN、解析、追跡サービスへ接続しません。チャレンジと採点処理は公開された JavaScript 内にあるため、回避・改変され得ます。重要な操作の保護には、サイト運営者自身のサーバー側検証が必要です。
+Google reCAPTCHA ではなく、独立した CAPTCHA 風実装です。判定はブラウザー内で完結し、応答値は偽造可能です。重要な操作の保護にはサーバー側検証が必要です。
