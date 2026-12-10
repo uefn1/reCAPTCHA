@@ -44,6 +44,7 @@ const t = () => text[settings.lang];
 
 function setState(next) { state = transition(state, next); }
 function status(message) { $("#status").textContent = message; }
+function notifyHeight(height) { messenger.send("resize", { height }); }
 function clearTimers() {
   clearTimeout(verifiedTimer);
   clearTimeout(expiryTimer);
@@ -59,6 +60,7 @@ function reset() {
   $("#start .checkbox").classList.remove("checked");
   if (state !== STATES.IDLE) setState(STATES.IDLE);
   status(t().idle);
+  notifyHeight(104);
 }
 function begin() {
   if (state === STATES.VERIFIED) return;
@@ -90,6 +92,7 @@ function begin() {
   }
   $("#challenge").hidden = false;
   $("#start").disabled = true;
+  notifyHeight(460);
   expiryTimer = setTimeout(() => expire(), Math.max(0, challenge.expiresAt - Date.now()));
 }
 function expire() {
@@ -109,6 +112,7 @@ function verify() {
     clearTimeout(expiryTimer);
     setState(STATES.VERIFIED);
     $("#challenge").hidden = true;
+    notifyHeight(104);
     $("#start .checkbox").classList.add("checked");
     status(t().success);
     const verificationId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
