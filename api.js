@@ -57,7 +57,7 @@
     frame.referrerPolicy = "strict-origin";
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
     frame.setAttribute("scrolling", "no");
-    frame.style.cssText = "display:block;width:302px;max-width:100%;height:80px;border:0;overflow:hidden";
+    frame.style.cssText = "display:block;width:302px;max-width:100%;height:74px;border:0;overflow:hidden;transition:height .12s ease,width .12s ease";
     if (p.tabindex !== undefined || data.tabindex !== undefined) {
       frame.tabIndex = Number(p.tabindex !== undefined ? p.tabindex : data.tabindex) || 0;
     }
@@ -116,11 +116,11 @@
 
     if (message.type === "bg:resize") {
       var height = Number(message.height);
-      if (Number.isInteger(height) && height >= 80 && height <= 640) {
+      if (Number.isInteger(height) && height >= 60 && height <= 1200) {
         widget.frame.style.height = height + "px";
       }
       var width = Number(message.width);
-      if (Number.isInteger(width) && width >= 260 && width <= 640) {
+      if (Number.isInteger(width) && width >= 240 && width <= 640) {
         widget.frame.style.width = width + "px";
       }
     } else if (message.type === "bg:verified") {
