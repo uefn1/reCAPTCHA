@@ -60,7 +60,7 @@ function reset() {
   $("#start .checkbox").classList.remove("checked");
   if (state !== STATES.IDLE) setState(STATES.IDLE);
   status(t().idle);
-  notifyHeight(104);
+  notifyHeight(128);
 }
 function begin() {
   if (state === STATES.VERIFIED) return;
@@ -92,7 +92,7 @@ function begin() {
   }
   $("#challenge").hidden = false;
   $("#start").disabled = true;
-  notifyHeight(460);
+  notifyHeight(600);
   expiryTimer = setTimeout(() => expire(), Math.max(0, challenge.expiresAt - Date.now()));
 }
 function expire() {
