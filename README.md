@@ -17,6 +17,10 @@ reCAPTCHA に近い形式で設置できます。
 
 詳細は [埋め込みガイド](docs/EMBEDDING.md) を参照してください。
 
+## UI
+
+チェックボックス形式のウィジェットと、青いヘッダー・3×3画像選択式のチャレンジ画面を備えています。画像素材はリポジトリ内の SVG を使用し、外部画像サービスには接続しません。
+
 ## API
 
 `grecaptcha.render()`、`grecaptcha.reset()`、`grecaptcha.getResponse()`、`grecaptcha.ready()` の基本 API に対応します。
