@@ -33,7 +33,7 @@
     frame.referrerPolicy = "strict-origin";
     frame.sandbox = "allow-scripts allow-same-origin";
     frame.style.cssText = "display:block;width:100%;height:104px;border:0;overflow:hidden";
-    frame.setAttribute(" scrolling", "no");
+    frame.setAttribute("scrolling", "no");
     container.append(frame);
 
     function emit(type, detail) {
