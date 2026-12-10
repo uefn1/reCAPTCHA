@@ -119,6 +119,10 @@
       if (Number.isInteger(height) && height >= 80 && height <= 640) {
         widget.frame.style.height = height + "px";
       }
+      var width = Number(message.width);
+      if (Number.isInteger(width) && width >= 260 && width <= 640) {
+        widget.frame.style.width = width + "px";
+      }
     } else if (message.type === "bg:verified") {
       widget.response = String(message.verificationId || "");
       callback(widget.callback, [widget.response]);
