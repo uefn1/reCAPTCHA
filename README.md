@@ -6,26 +6,21 @@ BotGuard は GitHub Pages で配信する、iframe 埋め込み型の軽量な C
 
 ## 埋め込み
 
+最短のコードは次の 2 行です。
+
 ```html
-<iframe
-  src="https://uefn1.github.io/reCAPTCHA/widget/?theme=auto&lang=ja&size=normal"
-  title="BotGuard human verification"
-  width="320"
-  height="180"
-  loading="lazy"
-  referrerpolicy="strict-origin"
-  sandbox="allow-scripts allow-same-origin"
-></iframe>
+<div data-botguard></div>
+<script src="https://uefn1.github.io/reCAPTCHA/assets/js/embed.js" defer></script>
 ```
 
-親ページは iframe の `contentWindow` と `https://uefn1.github.io` の Origin を検証して `bg:verified` を受け取ってください。詳細は [docs/EMBEDDING.md](docs/EMBEDDING.md) を参照してください。
+表示設定、イベント通知、JavaScript API、直接 iframe を使う方法は [埋め込みガイド](docs/EMBEDDING.md) を参照してください。
 
 ## 設定
 
-- `theme=light|dark|auto`
-- `lang=ja|en`
-- `size=compact|normal`
-- `mode=checkbox|challenge`
+- テーマ: `light` / `dark` / `auto`
+- 言語: `ja` / `en`
+- サイズ: `compact` / `normal`
+- 起動モード: `checkbox` / `challenge`
 
 ## 開発・テスト
 
@@ -34,6 +29,7 @@ Node.js 20 以降で実行します。外部パッケージは不要です。
 ```sh
 node --test tests/unit/*.test.mjs
 node --check assets/js/widget.js
+node --check assets/js/embed.js
 ```
 
 ## プライバシーと制約
