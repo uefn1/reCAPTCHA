@@ -1,103 +1,81 @@
 # BotGuard 埋め込みガイド
 
-BotGuard は GitHub Pages から配信する iframe ウィジェットです。埋め込み用スクリプトも同じリポジトリでホストするため、外部 API・CDN・サービスは不要です。
+BotGuard は GitHub Pages で配信する iframe 型の CAPTCHA 風ウィジェットです。Google reCAPTCHA に近い `g-recaptcha` のマークアップと `grecaptcha` API を提供します。外部サービス・CDN・API は使用しません。
 
-## 最短の埋め込み
+## 標準的な埋め込み方
 
-HTML にコンテナを置き、最後にスクリプトを 1 つ読み込むだけです。
-
-```html
-<div data-botguard></div>
-<script
-  src="https://uefn1.github.io/reCAPTCHA/assets/js/embed.js"
-  defer
-></script>
-```
-
-複数設置する場合も、コンテナを増やすだけです。スクリプトはページ内で 1 回だけ読み込んでください。
-
-## 表示オプション
-
-コンテナの `data-*` 属性で指定できます。
+HTML にウィジェット要素を配置し、API スクリプトを読み込みます。
 
 ```html
 <div
-  data-botguard
-  data-theme="auto"
-  data-lang="ja"
-  data-size="normal"
-  data-mode="checkbox"
+  class="g-recaptcha"
+  data-sitekey="YOUR_PUBLIC_SITE_KEY"
+  data-callback="onCaptchaVerified"
+  data-expired-callback="onCaptchaExpired"
+  data-theme="light"
 ></div>
-<script src="https://uefn1.github.io/reCAPTCHA/assets/js/embed.js" defer></script>
-```
 
-| 属性 | 使用可能な値 | 既定値 |
-|---|---|---|
-| `data-theme` | `light`, `dark`, `auto` | `auto` |
-| `data-lang` | `ja`, `en` | `ja` |
-| `data-size` | `compact`, `normal` | `normal` |
-| `data-mode` | `checkbox`, `challenge` | `checkbox` |
+<script
+  src="https://uefn1.github.io/reCAPTCHA/api.js"
+  async
+  defer
+></script>
 
-## 結果イベント
-
-コンテナ要素でイベントを受け取れます。
-
-```html
-<div id="verification" data-botguard></div>
-<script src="https://uefn1.github.io/reCAPTCHA/assets/js/embed.js" defer></script>
 <script>
-  const widget = document.querySelector("#verification");
+  function onCaptchaVerified(response) {
+    console.log("BotGuard verified:", response);
+  }
 
-  widget.addEventListener("botguard:verified", (event) => {
-    console.log("確認完了", event.detail);
-  });
-
-  widget.addEventListener("botguard:failed", (event) => {
-    console.log("確認失敗", event.detail);
-  });
-
-  widget.addEventListener("botguard:expired", () => {
-    console.log("確認期限切れ");
-  });
+  function onCaptchaExpired() {
+    console.log("BotGuard verification expired");
+  }
 </script>
 ```
 
-利用可能なイベントは `botguard:ready`、`botguard:verified`、`botguard:failed`、`botguard:expired`、`botguard:error` です。チャレンジ表示時には iframe の高さを自動調整します。
+`data-sitekey` は埋め込み設定を識別するための公開文字列です。外部サービスに登録したり、秘密鍵を配置したりする必要はありません。現在の静的版ではサーバー署名済みトークンを発行しません。
+
+## オプション
+
+| 属性 | 値 | 既定値 |
+|---|---|---|
+| `data-sitekey` | 任意の公開識別文字列 | なし |
+| `data-theme` | `light` / `dark` / `auto` | `auto` |
+| `data-size` | `normal` / `compact` | `normal` |
+| `data-lang` | `ja` / `en` | `ja` |
+| `data-mode` | `checkbox` / `challenge` | `checkbox` |
+| `data-tabindex` | 整数 | `0` |
+| `data-callback` | 成功時に呼び出す関数名 | なし |
+| `data-expired-callback` | 期限切れ時の関数名 | なし |
+| `data-error-callback` | エラー時の関数名 | なし |
+
+複数の `.g-recaptcha` 要素を同じページに配置できます。API スクリプトは 1 回だけ読み込んでください。
 
 ## JavaScript API
 
-埋め込み後、コンテナに追加される API からリセットや設定変更ができます。
+`grecaptcha` の基本 API を利用できます。
 
 ```js
-const widget = document.querySelector("[data-botguard]");
-
-widget.botguard.reset();
-
-widget.botguard.setOptions({
+// 明示的な描画
+const widgetId = grecaptcha.render("captcha-box", {
+  sitekey: "YOUR_PUBLIC_SITE_KEY",
   theme: "dark",
-  lang: "ja",
-  size: "compact"
+  callback: onCaptchaVerified
+});
+
+// 現在の応答値を取得
+const response = grecaptcha.getResponse(widgetId);
+
+// ウィジェットをリセット
+grecaptcha.reset(widgetId);
+
+// API 初期化後に実行
+grecaptcha.ready(() => {
+  console.log("BotGuard API ready");
 });
 ```
 
-## iframe を直接使う場合
+自動描画を使う場合は `grecaptcha.render()` を呼ぶ必要はありません。
 
-スクリプトを使わず iframe を直接配置することもできます。
+## セキュリティ上の制約
 
-```html
-<iframe
-  src="https://uefn1.github.io/reCAPTCHA/widget/?theme=auto&lang=ja&size=normal"
-  title="BotGuard human verification"
-  width="340"
-  height="128"
-  loading="lazy"
-  referrerpolicy="strict-origin"
-  sandbox="allow-scripts allow-same-origin"
-></iframe>
-```
-
-直接 iframe を使う場合は、親ページで `event.source` と `event.origin` を検証し、`bg:resize` を処理して高さを調整してください。
-
-## セキュリティ上の注意
-
-BotGuard の判定はブラウザー内で完結します。`botguard:verified` / `bg:verified` は UI 上の確認完了通知であり、署名付き証明やサーバー検証結果ではありません。利用者が改ざんできるため、ログイン・決済・権限付与などの保護をこの通知だけに依存しないでください。
+これは埋め込み API と表示体験を reCAPTCHA 風にした独立実装であり、Google reCAPTCHA ではありません。判定はブラウザー内で完結し、`getResponse()` が返す値もクライアント側で生成されます。偽造可能なため、ログイン・決済・権限付与などをこの値だけで許可しないでください。強い検証にはサイト運営者側のサーバー処理が必要です。
