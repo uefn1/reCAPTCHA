@@ -3,7 +3,7 @@
 
   var ORIGIN = "https://uefn1.github.io";
   var WIDGET_URL = ORIGIN + "/reCAPTCHA/widget/";
-  var INITIAL_HEIGHT = 74;
+  var INITIAL_HEIGHT = 64;
   var MIN_HEIGHT = 64;
   var MAX_HEIGHT = 1000;
   var widgets = [];
@@ -44,7 +44,7 @@
     var data = container.dataset || {};
     var theme = valid(option(p, data, "theme", "auto"), ["light", "dark", "auto"], "auto");
     var lang = valid(option(p, data, "lang", "ja"), ["ja", "en"], "ja");
-    var size = valid(option(p, data, "size", "normal"), ["normal", "compact"], "normal");
+    var size = valid(option(p, data, "size", "compact"), ["normal", "compact"], "normal");
     var mode = valid(option(p, data, "mode", "checkbox"), ["checkbox", "challenge"], "checkbox");
     var widget = {
       id: widgets.length,
@@ -78,6 +78,8 @@
     frame.style.maxWidth = "100%";
     frame.style.height = INITIAL_HEIGHT + "px";
     frame.style.border = "0";
+    frame.style.background = "transparent";
+    frame.style.outline = "none";
     frame.style.overflow = "hidden";
     frame.style.transition = "height 120ms ease";
     if (p.tabindex !== undefined || data.tabindex !== undefined) {
