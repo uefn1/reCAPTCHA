@@ -23,7 +23,7 @@ BotGuard は、Web サイトへ iframe で埋め込める独立した CAPTCHA �
 - 標準幅: 302 CSS px
 - 最小幅: 親コンテナの利用可能幅まで縮小可能
 - 最大幅: 302 CSS px
-- 初期高さ: 74 CSS px
+- 初期高さ: 64 CSS px（compact）
 - チャレンジ表示時: 内部コンテンツの実測高さへ拡張
 - 認証完了・リセット時: 内部コンテンツの実測高さへ縮小
 - 横幅を postMessage で変更しない。
@@ -107,7 +107,7 @@ URL は `api.js` 内で一元管理する。リポジトリ名・公開パスを
 | 項目 | 規定 |
 |---|---|
 | 親コンテナ | 幅 302px、最大幅 100% |
-| iframe | width 302px、max-width 100%、height 初期値 74px |
+| iframe | width 302px、max-width 100%、height 初期値 64px |
 | iframe の幅 | 親ページが制御。子から幅変更要求を受け付けない |
 | iframe の高さ | 子の `bg:resize` 通知に従って親 API が変更 |
 | 高さの許容値 | 64〜1000px |
@@ -145,7 +145,7 @@ API が生成する iframe は次の属性を持つ。
 - `sitekey`: 公開識別子。秘密情報として扱わない。
 - `theme`: `light` / `dark` / `auto`
 - `lang`: `ja` / `en`
-- `size`: `normal` / `compact`
+- `size`: `compact`（既定） / `normal`
 - `mode`: `checkbox` / `challenge`
 - `tabindex`: 整数
 - `callback`: 成功時 callback
