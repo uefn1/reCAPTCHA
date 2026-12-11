@@ -2,10 +2,10 @@ const path = require("path");
 module.exports = {
   mode: "production",
   target: "webworker",
-  entry: "./src/argon2-worker.js",
+  entry: "./src/argon2id-worker.js",
   output: {
     path: __dirname,
-    filename: "worker-argon2.bundle.js",
+    filename: "argon2id-worker.bundle.js",
     clean: false
   },
   module: {
