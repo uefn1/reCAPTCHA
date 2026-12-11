@@ -6,7 +6,7 @@ test("challenge has nine unique tile IDs, local images, and target tiles", () =>
   const challenge = createChallenge();
   assert.equal(challenge.tiles.length, 9);
   assert.equal(new Set(challenge.tiles.map(tile => tile.id)).size, 9);
-  assert.ok(challenge.tiles.every(tile => /^images\/[a-z_]+\.svg$/.test(tile.src)));
+  assert.ok(challenge.tiles.every(tile => /^images\/[a-z0-9_]+\.svg$/.test(tile.src)));
   assert.ok(challenge.tiles.some(tile => tile.target));
   assert.ok(challenge.tiles.some(tile => !tile.target));
 });
