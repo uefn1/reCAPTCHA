@@ -1,1 +1,32 @@
-(()=>{const $=id=>document.getElementById(id);let worker=null;function notify(type,data={}){if(parent!==window)parent.postMessage({type:"recaptcha-demo:"+type,...data},"*")}$("start").addEventListener("click",()=>{if(worker)return;$("work").hidden=false;$("result").hidden=true;$("status").textContent="端末内で計算しています…";if(!crypto.subtle||!Worker){$("status").textContent="この環境では実行できません";return}const bytes=crypto.getRandomValues(new Uint8Array(16));const salt=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");const nonce=crypto.randomUUID?crypto.randomUUID():String(Date.now())+salt;worker=new Worker("worker.js");worker.onmessage=e=>{if(e.data.progress!==undefined)$("progress").value=e.data.progress;if(e.data.ok){$("progress").value=100;$("status").textContent="計算完了";$("result").hidden=false;$("result").textContent="✓ 確認が完了しました";notify("verified",{version:1,salt,nonce,counter:e.data.counter,digest:e.data.digest});worker.terminate();worker=null}else if(e.data.error){$("status").textContent="失敗しました。再試行してください";notify("failed");worker.terminate();worker=null}};worker.postMessage({salt,nonce})});addEventListener("message",e=>{if(e.data?.type==="recaptcha-demo:reset"&&worker){worker.terminate();worker=null;$("work").hidden=true;$("result").hidden=true;$("progress").value=0}})})();
+(()=>{"use strict";
+const $=id=>document.getElementById(id);let worker=null,timeout=null;
+function notify(type,data={}){if(parent!==window)parent.postMessage({type:"recaptcha-demo:"+type,...data},"*")}
+function stop(){if(timeout)clearTimeout(timeout);timeout=null;if(worker){worker.terminate();worker=null}}
+function fail(message="検証に失敗しました。再試行してください"){stop();$("status").textContent=message;notify("failed")}
+function launch(salt,nonce,useArgon){
+ stop();const url=useArgon?"worker-argon2.bundle.js":"worker.js";
+ worker=new Worker(url);
+ worker.onerror=()=>{if(useArgon){launch(salt,nonce,false);return}fail("計算Workerを起動できませんでした")};
+ timeout=setTimeout(()=>fail("計算がタイムアウトしました"),90000);
+ worker.onmessage=e=>{
+  const d=e.data||{};
+  if(d.type==="progress"){const p=d.percent??0;$("progress").value=p;$("status").textContent=d.phase==="argon2id"?"Argon2idを計算しています…":"計算しています…";return}
+  if(d.progress!==undefined){$("progress").value=Math.min(99,d.progress);return}
+  if(d.type==="done"||d.ok){
+   $("progress").value=100;$("status").textContent="計算完了";$("result").hidden=false;$("result").textContent="✓ 確認が完了しました";
+   const proof=d.proof||{algorithm:"prototype-sha256",counter:d.counter,digest:d.digest};
+   notify("verified",{version:2,salt,nonce,proof});stop();return;
+  }
+  if(d.type==="error"||d.error)fail();
+ };
+ worker.postMessage({type:"solve",salt,nonce});
+}
+$("start").addEventListener("click",()=>{
+ if(worker)return;$("work").hidden=false;$("result").hidden=true;$("progress").value=0;$("status").textContent="端末内で計算しています…";
+ if(!crypto.subtle||!crypto.getRandomValues||!window.Worker){fail("この環境では実行できません");return}
+ const bytes=crypto.getRandomValues(new Uint8Array(16));const salt=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+ const nonce=crypto.randomUUID?crypto.randomUUID():String(Date.now())+salt;
+ launch(salt,nonce,true);
+});
+addEventListener("message",e=>{if(e.data?.type==="recaptcha-demo:reset"){stop();$("work").hidden=true;$("result").hidden=true;$("progress").value=0}});
+})();
