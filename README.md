@@ -1,22 +1,21 @@
 # Client-only Proof of Work Bot Guard
 
-バックエンドを一切使用せず、GitHub Pages の静的ファイルだけで動作する PoW ベースの自動化抑止ウィジェットです。
+バックエンド不要でGitHub Pagesから配信する、iframe埋め込み型の自動化抑止ウィジェットです。
 
-## セキュリティ上の位置付け
-この方式は計算コストによって単純な自動化を抑止する**クライアント側の摩擦・抑止策**です。利用者がブラウザー、JavaScript、WASM、実行状態を制御できるため、ローカルの合格判定を改ざんして突破する攻撃を完全には防止できません。サーバー側検証なしで、保護対象のサーバー/APIへのアクセス制御を安全に実現するものではありません。
+## 現在の実装
+- コンパクトで背景透過のiframe UI
+- Web Worker内で実行するメモリ混合型SHA-256 PoWプロトタイプ
+- 毎回生成する暗号学的乱数saltとnonce
+- 進捗表示と親ページへのpostMessage通知
+- 実行時の外部API/CDN/解析サービスへの通信なし
 
-## 採用方式
-- Argon2id（ローカル同梱 WebAssembly）を中心としたメモリ負荷型 PoW
-- セッションごとに生成する暗号学的乱数 salt
-- 多段ハッシュチェーンと独立した結果照合
-- Web Worker による非同期実行
-- 実行時間・メモリ・進捗の異常検出
-- iframe による隔離された UI
+## セキュリティ境界
+現在のPoWはArgon2idではなく、独自の試作アルゴリズムです。計算コストで単純な自動化を抑止する目的に限ります。利用者は自分のブラウザーを制御できるため、ローカルの合格判定は偽装可能です。重要な認可・決済・アカウント保護には使用しないでください。
 
 ## ドキュメント
-- [完全仕様書](docs/SPECIFICATION.md)
-- [アルゴリズム設計](docs/POW-ALGORITHM.md)
-- [iframe埋め込み仕様](docs/EMBEDDING.md)
+- [仕様書](docs/SPECIFICATION.md)
+- [PoWアルゴリズム](docs/POW-ALGORITHM.md)
+- [埋め込み方法](docs/EMBEDDING.md)
+- [実装状況](docs/IMPLEMENTATION-STATUS.md)
 
-## 動作条件
-外部サービス・外部 CDN・バックエンド API は使用しません。すべての実行コードと WASM はリポジトリ内から配信します。
+GitHub Pagesはmainブランチのrootを公開してください。Actions workflowは不要です。
