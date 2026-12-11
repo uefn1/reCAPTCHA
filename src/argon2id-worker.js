@@ -25,24 +25,24 @@ self.onmessage = async event => {
       password,
       salt: saltBytes,
       parallelism: 1,
-      passes: 2,
-      memorySize: 32768,
+      passes: 3,
+      memorySize: 65536,
       tagLength: 32
     });
     if (!(argonOutput instanceof Uint8Array) || argonOutput.length !== 32) {
       throw new Error("Invalid Argon2id output");
     }
     let state = await sha256(encoder.encode("BGPOW3|" + salt + "|" + nonce));
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 128; i++) {
       const index = new Uint8Array(4);
       new DataView(index.buffer).setUint32(0, i, false);
       state = await sha256(concat(state, argonOutput, index));
-      if ((i & 7) === 7) {
-        self.postMessage({ type: "progress", phase: "hash-chain", percent: 20 + Math.round((i + 1) / 64 * 75) });
+      if ((i & 15) === 15) {
+        self.postMessage({ type: "progress", phase: "hash-chain", percent: 20 + Math.round((i + 1) / 128 * 75) });
         await new Promise(resolve => setTimeout(resolve, 0));
       }
     }
-    self.postMessage({ type: "done", proof: { algorithm: "Argon2id", memoryKiB: 32768, passes: 2, parallelism: 1, output: hex(argonOutput), digest: hex(state) } });
+    self.postMessage({ type: "done", proof: { algorithm: "Argon2id", memoryKiB: 65536, passes: 3, parallelism: 1, output: hex(argonOutput), digest: hex(state) } });
   } catch (error) {
     self.postMessage({ type: "error", message: error?.message || "Argon2id failed" });
   }
