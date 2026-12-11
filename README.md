@@ -11,8 +11,8 @@ GitHub Pagesで配信する、iframe埋め込み型のクライアントサイ�
 - `webpack.config.cjs`: Argon2id Workerのビルド設定
 
 ## 動作
-- iframe内でCookieを確認し、存在すれば計算をスキップします。
-- CookieがなければWorkerでPoWを実行し、詳細な進捗を表示します。
+- iframeを開くたびに必ずWorkerでPoWを実行し、詳細な進捗を表示します。
+- Cookieはトップレベルでの直接アクセス拒否にのみ使用し、合格判定や計算省略には使用しません。
 - 成功時に `recaptcha-demo:verified` を親ページへpostMessageします。
 - トップレベルで直接開かれた場合は3日間のCookieを設定し、拒否画面を表示します。
 
