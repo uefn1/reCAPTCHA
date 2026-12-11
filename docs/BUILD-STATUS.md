@@ -1,20 +1,21 @@
-# Implementation status
+# ビルド・実装状況
 
-## Implemented
-- Static GitHub Pages widget and compact transparent iframe UI.
-- Web Worker execution, fresh cryptographic salt/nonce, progress UI, timeout and reset.
-- Argon2id 1.0.1 WASM worker source and Webpack build configuration.
-- Argon2id target parameters: 32 MiB, 2 passes, parallelism 1, 32-byte output.
-- Automatic fallback to the legacy SHA-256 prototype when the Argon2id bundle is absent or fails to load.
-- No runtime API, CDN, analytics, or third-party request.
+## 実装済み
+- GitHub Pages用の静的iframeウィジェット
+- 全画面オーバーレイ向けの中央認証パネル
+- 段階・進捗率・経過時間・処理内容の表示
+- Workerでの計算と進捗通知
+- 3日間Cookieの確認と直接アクセス時の拒否画面
+- 親ページへの成功・失敗postMessage
 
-## Build artifact status
-The source integration is committed, but `worker-argon2.bundle.js` has not yet been generated or tested in this environment. Until the build is run successfully, the live page falls back to the legacy prototype worker. Run `npm install && npm run build` in the repository root to generate the self-contained bundle.
+## ビルド状態
+Argon2id WorkerのソースとWebpack設定は存在しますが、`argon2id-worker.bundle.js` の生成・ブラウザ検証は未確認です。生成物がない場合は `pow-worker.js` にフォールバックします。
 
-## Not yet complete
-- Browser test suite and low-end mobile benchmarks.
-- Cross-browser validation of the bundled WASM on iOS Safari and Android browsers.
-- Strict parent-origin allowlist configurable by the embedding page.
+## 未確認
+- iOS Safari / Android Chromeでの実機動作
+- 第三者Cookie制限環境でのCookieスキップ
+- 低性能端末での実行時間・メモリ・発熱
+- Argon2id WASM bundleのビルドと動作
 
-## Security limitation
-The visitor controls the browser executing both challenge and verifier. A modified client can bypass the worker or forge the success message. This adds computational friction; it is not tamper-proof verification or trusted authorization.
+## セキュリティ境界
+利用者はブラウザ内のコードを制御できるため、Cookie・Worker・成功通知を偽造できます。信頼できるアクセス制御にはサーバー側検証が必要です。
