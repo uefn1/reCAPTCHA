@@ -1,7 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);let worker=null,timeout=null,running=false,completed=false,startAt=0,clock=null;
 const COOKIE="bg_direct_block";
-function hasCookie(){return document.cookie.split(";").some(v=>v.trim().startsWith(COOKIE+"="))}
 function setBlockCookie(){document.cookie=COOKIE+"=1; Max-Age=259200; Path=/; SameSite=None; Secure"}
 function notify(type,data={}){if(parent!==window)parent.postMessage({type:"recaptcha-demo:"+type,...data},"*")}
 function directBlock(){setBlockCookie();document.body.innerHTML='<main style="box-sizing:border-box;min-height:100vh;display:grid;place-content:center;padding:24px;background:#111827;color:white;font:14px Arial,sans-serif;text-align:center"><h2>アクセスできません</h2><p>直接アクセスは制限されています。埋め込み元のページからアクセスしてください。</p><p>この制限は3日間有効です。</p></main>'}
@@ -17,6 +16,6 @@ function launch(salt,nonce,useArgon){stop();running=true;const url=useArgon?"arg
  if(d.type==="error"||d.error)fail(d.message||"計算に失敗しました")};worker.postMessage({type:"solve",salt,nonce})}
 function start(){if(running||completed)return;$("retry").hidden=true;$("result").hidden=true;$("status").textContent="認証処理を準備しています…";startAt=performance.now();setProgress(0,"初期化","Worker起動");clock=setInterval(elapsed,100);if(!crypto.subtle||!crypto.getRandomValues||!window.Worker){fail("この環境では実行できません");return}
  const bytes=crypto.getRandomValues(new Uint8Array(16));const salt=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");const nonce=crypto.randomUUID?crypto.randomUUID():String(Date.now())+salt;launch(salt,nonce,true)}
-if(window.top===window.self){directBlock();return}if(hasCookie()){completed=true;notify("verified",{version:2,cached:true,reason:"direct-access-cookie"});return}
+if(window.top===window.self){directBlock();return}
 $("retry").addEventListener("click",start);addEventListener("message",e=>{if(e.data?.type==="recaptcha-demo:reset"){stop();completed=false;start()}});addEventListener("load",start,{once:true});
 })();
