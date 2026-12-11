@@ -21,8 +21,8 @@
 - 第三者Cookie制限下では直接アクセス記録Cookieが保存されない場合があるが、iframeの計算・合格判定には影響しない。
 
 ## 3. Worker構成
-- `src/argon2id-worker.js`: Argon2id 64 MiB / 3 passes / parallelism 1 / 32-byte outputと128段SHA-256 chain。
-- `pow-worker.js`: 互換用のSHA-256ベース試作Worker。32 MiBのメモリ初期化・3パスのメモリ演算・探索の進捗を通知。
+- `src/argon2id-worker.js`: Argon2id 19 MiB / 2 passes / parallelism 1 / 32-byte outputと32段SHA-256 chain。
+- `pow-worker.js`: 互換用のSHA-256ベース試作Worker。8 MiBのメモリ初期化・1パスのメモリ演算・12 bit探索。
 - `argon2id-worker.bundle.js`: webpackで生成する配信用バンドル。
 
 ## 4. メッセージ
