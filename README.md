@@ -1,40 +1,47 @@
 # BotGuard
 
-BotGuard は GitHub Pages で配信する、iframe 埋め込み型の CAPTCHA 風ボット抑止ウィジェットです。
+BotGuard は GitHub Pages で公開する、iframe 埋め込み型の独立した CAPTCHA 風ボット抑止 UI です。Google reCAPTCHA ではありません。
 
 ## 埋め込み
 
-reCAPTCHA に近い形式で設置できます。
-
 ```html
-<div
-  class="g-recaptcha"
-  data-sitekey="YOUR_PUBLIC_SITE_KEY"
-  data-callback="onCaptchaVerified"
-></div>
+<div class="g-recaptcha" data-theme="auto" data-lang="ja"></div>
 <script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
 ```
 
-詳細は [埋め込みガイド](docs/EMBEDDING.md) を参照してください。
+API が iframe を自動生成します。幅は親コンテナに合わせて最大 302px、**高さはチャレンジ表示に応じて自動調整**されます。iframe の高さを固定しないでください。
 
-## UI
+詳しくは [埋め込みガイド](docs/EMBEDDING.md) と [仕様書](docs/SPECIFICATION.md) を参照してください。
 
-チェックボックス形式のウィジェットと、青いヘッダー・3×3画像選択式のチャレンジ画面を備えています。画像素材はリポジトリ内の SVG を使用し、外部画像サービスには接続しません。
+## サイズ設計
 
-## API
+- 幅: 親ページが管理。302px を上限に、狭い領域では 100% に縮小。
+- 高さ: iframe 内の実コンテンツを ResizeObserver で計測し、postMessage で親へ通知。
+- チャレンジ: iframe 内の通常フローで下方向へ展開。幅の変更は行わない。
 
-`grecaptcha.render()`、`grecaptcha.reset()`、`grecaptcha.getResponse()`、`grecaptcha.ready()` の基本 API に対応します。
+## 構成
 
-## 開発・テスト
+- `api.js`: 埋め込み API、iframe 作成、Origin/source 検証、高さ調整
+- `widget/`: iframe 内 UI
+- `assets/js/`: チャレンジ、状態、通信
+- `images/`: 同梱 SVG 素材
+- `docs/`: 仕様書・導入ガイド
 
-Node.js 20 以降で実行します。外部パッケージは不要です。
+## テスト
+
+Node.js 20 以降、外部パッケージ不要:
 
 ```sh
 node --test tests/unit/*.test.mjs
-node --check assets/js/widget.js
 node --check api.js
+node --check assets/js/widget.js
+node --check assets/js/messaging.js
 ```
 
-## 制約
+## 公開
 
-Google reCAPTCHA ではなく、独立した CAPTCHA 風実装です。判定はブラウザー内で完結し、応答値は偽造可能です。重要な操作の保護にはサーバー側検証が必要です。
+GitHub Pages の既存リポジトリ設定を使用します。Pages デプロイ用 GitHub Actions workflow は使用しません。
+
+## セキュリティ上の制約
+
+判定はブラウザー内で完結します。応答 ID は偽造可能であり、サーバー検証済みトークンではありません。重要なアクセス制御には使用できません。
