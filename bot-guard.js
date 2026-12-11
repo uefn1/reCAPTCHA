@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const $=id=>document.getElementById(id);let worker=null,timeout=null,running=false,completed=false,startAt=0,clock=null;
+const $=id=>document.getElementById(id);let worker=null,timeout=null,running=false,completed=false,startAt=0,clock=null,finishTimer=null;\nconst MIN_VISIBLE_MS=3000;
 const COOKIE="bg_direct_block";
 function setBlockCookie(){document.cookie=COOKIE+"=1; Max-Age=259200; Path=/; SameSite=None; Secure"}
 function notify(type,data={}){if(parent!==window)parent.postMessage({type:"recaptcha-demo:"+type,...data},"*")}
@@ -12,7 +12,7 @@ function launch(salt,nonce,useArgon){stop();running=true;const url=useArgon?"arg
  worker.onerror=()=>{if(useArgon){launch(salt,nonce,false);return}fail("計算Workerを起動できませんでした")};timeout=setTimeout(()=>fail("計算がタイムアウトしました"),180000);
  worker.onmessage=e=>{const d=e.data||{};if(d.type==="progress"){$("status").textContent=d.phase==="memory-init"?"計算領域を初期化しています":d.phase==="memory-mix"?"メモリ計算を実行しています":d.phase==="argon2id"?"Argon2idを実行しています":d.phase==="hash-chain"?"ハッシュを検証しています":d.phase==="search"?"認証条件を探索しています":"認証処理を実行しています";setProgress(d.percent,d.phase==="memory-init"?"メモリ初期化":d.phase==="memory-mix"?"メモリ演算":d.phase==="search"?"ハッシュ探索":d.phase==="argon2id"?"Argon2id":d.phase==="hash-chain"?"検証":"初期化",d.detail||"処理中");return}
  if(d.progress!==undefined){setProgress(d.progress,"計算中","処理を継続しています");return}
- if(d.type==="done"||d.ok){setProgress(100,"完了","認証成功");$("status").textContent="確認が完了しました";$("result").hidden=false;$("retry").hidden=true;completed=true;const proof=d.proof||{algorithm:"prototype-sha256",counter:d.counter,digest:d.digest};notify("verified",{version:2,salt,nonce,proof});stop();return}
+ if(d.type==="done"||d.ok){setProgress(100,"完了","認証成功");$("status").textContent="確認が完了しました";$("result").hidden=false;$("retry").hidden=true;completed=true;const proof=d.proof||{algorithm:"prototype-sha256",counter:d.counter,digest:d.digest};stop();notifyAfterMinimum("verified",{version:2,salt,nonce,proof});return}
  if(d.type==="error"||d.error)fail(d.message||"計算に失敗しました")};worker.postMessage({type:"solve",salt,nonce})}
 function start(){if(running||completed)return;$("retry").hidden=true;$("result").hidden=true;$("status").textContent="認証処理を準備しています…";startAt=performance.now();setProgress(0,"初期化","Worker起動");clock=setInterval(elapsed,100);if(!crypto.subtle||!crypto.getRandomValues||!window.Worker){fail("この環境では実行できません");return}
  const bytes=crypto.getRandomValues(new Uint8Array(16));const salt=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");const nonce=crypto.randomUUID?crypto.randomUUID():String(Date.now())+salt;launch(salt,nonce,true)}
