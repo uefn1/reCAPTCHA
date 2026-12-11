@@ -1,30 +1,36 @@
-# iframe 埋め込み仕様（バックエンド不要）
-
-## 埋め込み例
+# iframe埋め込み
 
 ```html
-<iframe
-  src="https://uefn1.github.io/reCAPTCHA/widget/"
-  title="Proof of Work"
-  width="302"
-  height="68"
-  loading="lazy"
-  referrerpolicy="strict-origin"
-  sandbox="allow-scripts allow-same-origin"
-  style="display:block;width:302px;max-width:100%;height:68px;border:0;background:transparent;overflow:hidden"
-></iframe>
+<iframe id="captchaFrame"
+  src="https://uefn1.github.io/reCAPTCHA/"
+  title="Bot check" width="302" height="70"
+  loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
+  style="display:block;border:0;background:transparent;max-width:100%;"></iframe>
 ```
 
-## 動作
-- iframe内でsalt・nonceを生成する。
-- ローカル同梱WASMとWeb WorkerでPoWを実行する。
-- バックエンドAPIへの通信は行わない。
-- 完了状態をpostMessageで親ページに通知する。
+## 親ページでの通知受信
 
-## 親ページ
-親ページはoriginとiframe.contentWindowを検証する。iframeの高さ通知のみ反映し、幅は親側で制御する。メッセージはUI表示やフォーム上の補助的なUXに使用する。
+```js
+const frame = document.getElementById("captchaFrame");
+window.addEventListener("message", event => {
+  if (event.origin !== "https://uefn1.github.io") return;
+  if (event.source !== frame.contentWindow) return;
+  if (event.data?.type === "recaptcha-demo:verified") {
+    // 表示上の完了通知としてのみ扱う。認可判定には使用しない。
+  }
+});
+```
 
-**親ページが受け取る成功通知は認証証明ではない。** 同じ利用者が親ページのJavaScriptやiframe通信を改変できるため、保護対象サーバーの認可に使用しない。
+リセット:
 
-## 外観
-幅302px以下、初期高さ68px、背景透明、border 0。計算中のみ高さを拡張する。モバイルでは親領域に合わせて縮小する。
+```js
+frame.contentWindow.postMessage(
+  { type: "recaptcha-demo:reset" },
+  "https://uefn1.github.io"
+);
+```
+
+進捗UIはチャレンジ開始後に縦方向へ展開します。全体を表示する場合はiframeの高さを約130pxにしてください。iframeの外枠は透明・borderなしです。
+
+## 信頼境界
+postMessageはUI通知です。訪問者は自分のブラウザーから同じ通知を偽造できるため、親ページはこれをアクセス制御や重要操作の認可に使ってはいけません。
