@@ -1,1 +1,12 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bot Guard</title><link rel="stylesheet" href="style.css"></head><body><main class="widget" aria-live="polite"><section id="work"><p id="status">ページ読み込み後に自動確認します…</p><progress id="progress" max="100" value="0"></progress></section><p id="result" hidden>✓ 確認が完了しました</p><button id="retry" type="button" hidden>再試行</button></main><script src="widget.js"></script></body></html>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111827"><title>Bot Guard</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="panel" aria-live="polite">
+  <div class="mark"><span class="pulse"></span><span>BOT GUARD</span></div>
+  <h1 id="heading">ブラウザを確認しています</h1>
+  <p id="status" class="status">認証処理を準備しています…</p>
+  <div class="progress-wrap"><div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div><div class="progress-meta"><span id="phase">初期化</span><strong id="percent">0%</strong></div></div>
+  <div class="details"><div><span>経過時間</span><strong id="elapsed">0.0 秒</strong></div><div><span>処理状況</span><strong id="detail">準備中</strong></div></div>
+  <p id="result" class="success" hidden>確認が完了しました。画面を閉じています…</p>
+  <button id="retry" type="button" hidden>再試行</button>
+  <p class="footnote">このページの安全性を確認しています。画面を閉じずにお待ちください。</p>
+</main><script src="widget.js"></script></body></html>
