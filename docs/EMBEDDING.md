@@ -1,108 +1,78 @@
-# BotGuard 埋め込みガイド
+# iframe 埋め込み仕様
 
-BotGuard は GitHub Pages で配信する独立した iframe 型ウィジェットです。外部サービス・CDN・外部 API は使用しません。Google reCAPTCHA ではありません。
+## 1. 基本方針
+導入サイトは PoW UI を iframe で表示する。iframe は GitHub Pages 上の静的アセットを読み込み、challenge 発行・proof 検証のみを導入サイト自身のバックエンドへ送る。
 
-## 1. 最小の埋め込みコード
-
-次のコードを表示したい場所へ配置します。API スクリプトはページ内で一度だけ読み込んでください。
-
-```html
-<div
-  class="g-recaptcha"
-  data-theme="light"
-  data-lang="ja"
-  data-size="compact"
-  data-callback="onBotGuardVerified"
-  data-expired-callback="onBotGuardExpired"
-></div>
-
-<script>
-  function onBotGuardVerified(response) {
-    console.log("BotGuard local check completed:", response);
-  }
-  function onBotGuardExpired() {
-    console.log("BotGuard check expired");
-  }
-</script>
-<script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
-```
-
-API は自動的に iframe を生成します。手動で iframe を追加したり、高さを指定したりする必要はありません。
-
-## 2. iframe のサイズ設計
-
-- 幅は親コンテナが管理し、最大 302px・親幅に合わせて縮小します。
-- 初期表示は compact サイズ（高さ約 62〜64px）で、外周の黒枠・影を表示しません。
-- 高さは BotGuard が実測して自動変更します。
-- 通常時は低いチェック UI、チャレンジ時は下方向へ伸びます。
-- iframe の幅を子 iframe から変更しません。
-- 親ページで iframe に固定の高さを指定しないでください。
-
-親ページで独自レイアウトを使う場合は、コンテナの幅だけを指定できます。
+## 2. 埋め込み例
 
 ```html
-<div class="captcha-column">
-  <div class="g-recaptcha" data-theme="auto" data-lang="ja"></div>
-</div>
-<style>
-  .captcha-column {
-    width: 100%;
-    max-width: 302px;
-  }
-</style>
-<script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
+<iframe
+  src="https://uefn1.github.io/reCAPTCHA/widget/"
+  title="Proof of Work verification"
+  width="302"
+  height="68"
+  loading="lazy"
+  referrerpolicy="strict-origin"
+  sandbox="allow-scripts allow-same-origin"
+  style="display:block;width:302px;max-width:100%;height:68px;border:0;background:transparent;overflow:hidden"
+></iframe>
 ```
 
-## 3. オプション
+導入サイトは自身のバックエンド URL と公開 site_id を初期化メッセージで渡す。秘密鍵・API secret は iframe URL、HTML、JavaScript に含めない。
 
-| 属性 | 設定値 | 既定値 |
-|---|---|---|
-| `data-theme` | `light` / `dark` / `auto` | `auto` |
-| `data-lang` | `ja` / `en` | `ja` |
-| `data-size` | `normal`（標準） / `compact`（省スペース） / `compact` | `normal` |
-| `data-mode` | `checkbox` / `challenge` | `checkbox` |
-| `data-sitekey` | 任意の公開識別子 | なし |
-| `data-tabindex` | 整数 | `0` |
-| `data-callback` | 成功時関数名 | なし |
-| `data-expired-callback` | 期限切れ関数名 | なし |
-| `data-error-callback` | エラー関数名 | なし |
+## 3. 親ページの責務
+- iframe の width を親レイアウトで決定する。
+- iframe の高さのみを子からの resize メッセージに応じて変更する。
+- message event の origin と source を検証する。
+- verified 通知を UI 表示に使用しても、保護対象操作の認可には使用しない。
+- 実際の保護 API へ verification_token を送信し、サーバー側で検証する。
 
-`data-sitekey` は公開識別子であり、秘密鍵ではありません。設定しなくても動作します。
+## 4. メッセージ契約
 
-## 4. JavaScript API
+すべてのメッセージは次の共通フィールドを持つ。
 
-```js
-grecaptcha.ready(() => {
-  const widgetId = grecaptcha.render("captcha-box", {
-    theme: "dark",
-    lang: "ja",
-    callback: onBotGuardVerified
-  });
-
-  // 応答 ID を取得（クライアント側の値）
-  const response = grecaptcha.getResponse(widgetId);
-
-  // ウィジェットを初期状態へ戻す
-  grecaptcha.reset(widgetId);
-});
+```json
+{
+  "protocol": "BGPOW1",
+  "instance_id": "unique-instance",
+  "type": "bg:progress",
+  "payload": {}
+}
 ```
 
-自動描画を使用する場合は、`.g-recaptcha` 要素を配置するだけでよく、明示的な `render()` は不要です。自動描画と明示描画を同じ要素に重ねて実行しないでください。
+親 → iframe:
+- `bg:init`: `api_base`、`site_id`、`purpose`、locale、theme を渡す。
+- `bg:reset`: 新しい challenge を取得する。
+- `bg:cancel`: 現在の Worker を停止する。
 
-## 5. 複数設置
+iframe → 親:
+- `bg:ready`
+- `bg:progress`: percent / elapsed_ms
+- `bg:verified`: verification_token / expires_at
+- `bg:failed`: error_code
+- `bg:error`: error_code
+- `bg:resize`: height
 
-同じページに複数の `.g-recaptcha` 要素を置けます。API スクリプトは一度だけ読み込みます。各 iframe は独立した widget ID と状態を持ちます。
+verification_token は親ページのメモリ上だけで保持し、URL や localStorage に保存しない。導入サイトの脅威モデルに応じて postMessage でトークンを返さず、親ページからバックエンドへ直接状態照会する構成も選択できる。
 
-## 6. セキュリティ上の制約
+## 5. Origin 制御
+- iframe は親 origin を明示的に allowlist として受け取る。referrer からの推測だけに依存しない。
+- `postMessage` の targetOrigin は完全一致の origin を指定し、`*` を使用しない。
+- 親は `event.origin` と `event.source === iframe.contentWindow` を両方確認する。
+- 子は `event.source === window.parent` と許可親 origin を確認する。
+- CORS allowlist と postMessage allowlist は別々に設定・検証する。
+- sandbox 属性を変更する場合はセキュリティレビューを行う。
 
-BotGuard はクライアント内でチャレンジ生成・採点を行います。成功時に返す値はブラウザー内で生成された識別子であり、署名済みトークンでもサーバー検証済み証明でもありません。開発者ツールや自動化で偽造できます。
+## 6. サイズ・外観
+- 幅は初期 302px、最大 100%。親の CSS に従う。
+- 高さは初期 68px。計算中・エラー表示時のみ必要な高さへ拡張する。
+- iframe border は 0、背景 transparent。
+- iframe 内部の root/body も透明。内部カードの枠線・影も最小化する。
+- 親ページ側で iframe に outline や box-shadow を付与しない。
+- 320px 未満の画面でも横スクロールを作らない。
 
-ログイン、決済、権限付与、機密データ取得などの保護に、この応答値だけを使用しないでください。強制的なアクセス制御が必要な場合は、サイト運営者自身のサーバーで検証する必要があります。
+## 7. API 接続
+`api_base` は導入サイト自身の HTTPS endpoint。少なくとも `POST /pow/challenge` と `POST /pow/verify` を実装する。GitHub Pages はこの API を提供しない。
 
-## 7. トラブルシューティング
-
-- **何も表示されない:** Pages の公開状態と `api.js` URL を確認してください。
-- **高さが切れる:** iframe に固定の `height` を設定していないか確認してください。親サイトの CSP が iframe / script を禁止していないかも確認してください。
-- **幅がはみ出す:** 親コンテナに `width:100%; max-width:302px` を設定してください。
-- **callback が呼ばれない:** 関数を API 読み込み前にグローバル関数として定義し、ブラウザーのコンソールでエラーを確認してください。
-- **メッセージ連携が動作しない:** iframe の `referrerpolicy` を `no-referrer` に変更しないでください。BotGuard は送信元 Origin を検証します。
+## 8. アクセシビリティと障害
+計算開始・進捗・完了・失敗をスクリーンリーダーへ通知する。計算のキャンセルと再試行を提供する。Worker や Web Crypto が使えない場合、無限待機せずエラーを返す。

@@ -1,47 +1,21 @@
-# BotGuard
+# Proof of Work Bot Guard
 
-BotGuard は GitHub Pages で公開する、iframe 埋め込み型の独立した CAPTCHA 風ボット抑止 UI です。Google reCAPTCHA ではありません。
+本リポジトリは、従来の画像選択型 CAPTCHA を廃止し、**Proof of Work（PoW）方式**へ全面移行するための新仕様です。
 
-## 埋め込み
+## 方針
+- ブラウザーが短時間の計算課題を解き、その結果を検証側へ提出する。
+- 課題はサーバーが発行し、サーバーが検証する。クライアントだけで合否を決めない。
+- 埋め込みは iframe を基本とし、親ページとの通信は origin と送信元を検証する。
+- GitHub Pages は静的な配布先として利用する。Pages 単体では秘密鍵を保持できず、PoW の信頼できる発行・検証はできない。
+- 第三者 CAPTCHA、外部 CDN、外部解析サービスには依存しない。検証 API は導入先サイト自身のバックエンドに実装する。
 
-```html
-<div class="g-recaptcha" data-theme="auto" data-lang="ja"></div>
-<script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
-```
+## ドキュメント
+- [完全仕様書](docs/SPECIFICATION.md)
+- [PoWアルゴリズム設計](docs/POW-ALGORITHM.md)
+- [iframe埋め込み仕様](docs/EMBEDDING.md)
 
-API が iframe を自動生成します。幅は親コンテナに合わせて最大 302px、既定は compact（約 64px）で、**高さはチャレンジ表示に応じて自動調整**されます。外周は透明・枠線なしです。iframe の高さを固定しないでください。
+## 現在の状態
+仕様再設計段階。旧 CAPTCHA の実装・画像・テスト・埋め込みコードは新方式と混在させないため削除済みです。仕様に基づく実装は次工程です。
 
-詳しくは [埋め込みガイド](docs/EMBEDDING.md) と [仕様書](docs/SPECIFICATION.md) を参照してください。
-
-## サイズ設計
-
-- 幅: 親ページが管理。302px を上限に、狭い領域では 100% に縮小。
-- 高さ: iframe 内の実コンテンツを ResizeObserver で計測し、postMessage で親へ通知。
-- チャレンジ: iframe 内の通常フローで下方向へ展開。幅の変更は行わない。
-
-## 構成
-
-- `api.js`: 埋め込み API、iframe 作成、Origin/source 検証、高さ調整
-- `widget/`: iframe 内 UI
-- `assets/js/`: チャレンジ、状態、通信
-- `images/`: 同梱 SVG 素材
-- `docs/`: 仕様書・導入ガイド
-
-## テスト
-
-Node.js 20 以降、外部パッケージ不要:
-
-```sh
-node --test tests/unit/*.test.mjs
-node --check api.js
-node --check assets/js/widget.js
-node --check assets/js/messaging.js
-```
-
-## 公開
-
-GitHub Pages の既存リポジトリ設定を使用します。Pages デプロイ用 GitHub Actions workflow は使用しません。
-
-## セキュリティ上の制約
-
-判定はブラウザー内で完結します。応答 ID は偽造可能であり、サーバー検証済みトークンではありません。重要なアクセス制御には使用できません。
+## 重要なセキュリティ上の注意
+PoW の計算を JavaScript で実行すること自体は防御になりません。サーバー側で、発行済み challenge、期限、nonce、難易度、対象サイト、再利用防止を検証する必要があります。クライアントが返す「成功」フラグを信用してはいけません。

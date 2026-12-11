@@ -1,299 +1,291 @@
-# BotGuard システム仕様書
+# Proof of Work Bot Guard — 完全仕様書
 
-- 文書種別: システム仕様書
-- バージョン: 1.0.0
-- 更新日: 2026-12-11
-- 対象: `uefn1/reCAPTCHA`
-- 公開方式: GitHub Pages（リポジトリ設定済みの公開元を使用）
-- 実行方式: 静的 HTML / CSS / JavaScript + iframe
-- 外部実行時サービス: 使用禁止
+- 仕様バージョン: 2.0.0
+- 状態: 実装前の基準仕様
+- 旧方式: 画像選択型 CAPTCHA（廃止）
+- 新方式: サーバー発行 challenge + ブラウザー PoW + サーバー検証
+- 配布: GitHub Pages（静的ファイル）
+- 埋め込み: iframe
+- 外部 CAPTCHA / CDN / 解析サービス: 使用しない
 
-## 1. 目的
+## 1. 目的と設計原則
 
-BotGuard は、Web サイトへ iframe で埋め込める独立した CAPTCHA 風 UI である。利用者がチェック操作と画像選択チャレンジを行い、ブラウザー内で簡易判定する。第三者 CAPTCHA、外部 API、CDN、外部フォント、解析サービス、外部画像配信は使用しない。
+自動化された大量アクセスを、リクエストごとの計算コストによって抑制する。人間判定を画像認識に依存せず、ブラウザーに計算課題を解かせる。
 
-本システムは Google reCAPTCHA ではなく、Google のサービス・ブランド・認証基盤との互換性も主張しない。
+基本原則:
+1. challenge は保護対象サイトのバックエンドが発行する。
+2. 計算は埋め込み iframe 内の Web Worker で行い、UI スレッドをブロックしない。
+3. 完了結果はバックエンドが再計算・検証する。
+4. challenge は短命・一回限り・対象サイトに結び付ける。
+5. 難易度は端末性能とリスクに応じて制御し、モバイル端末の過負荷を避ける。
+6. JavaScript 無効・Worker 非対応・計算中断時の代替導線を用意する。
+7. ブラウザー側だけで検証を完結させない。
 
-## 2. 最重要設計方針
-
-### 2.1 iframe の寸法モデル
-
-**iframe の幅は埋め込み先ページが決め、iframe の高さだけを BotGuard が動的に通知する。**
-
-- 標準幅: 302 CSS px
-- 最小幅: 親コンテナの利用可能幅まで縮小可能
-- 最大幅: 302 CSS px
-- 初期高さ: 64 CSS px（compact）
-- チャレンジ表示時: 内部コンテンツの実測高さへ拡張
-- 認証完了・リセット時: 内部コンテンツの実測高さへ縮小
-- 横幅を postMessage で変更しない。
-- iframe 内部から親ページの DOM / CSS を操作しない。
-- 親ページ側で iframe に固定の challenge 高さを指定しない。
-- 親ページ側の `width:100%; max-width:302px` と iframe の `max-width:100%` により、狭い画面で横スクロールを発生させない。
-
-この方式により、親ページのレイアウト幅と iframe 内部の表示幅が常に一致し、幅変更によるレイアウトジャンプを避ける。
-
-### 2.2 表示方式
-
-チャレンジは iframe 内の通常ドキュメントフローに展開する。画面外へはみ出す絶対配置・固定配置のモーダルを使わない。チャレンジ表示時は iframe の高さが増えるため、親ページの後続コンテンツは自然に下へ移動する。
-
-### 2.3 信頼境界
-
-GitHub Pages は静的ホスティングである。判定・正解・応答 ID はクライアント側に存在し、開発者ツールや自動化ブラウザーから解析・改変できる。したがって、本システムは簡易的な操作障壁であり、サーバー検証済み CAPTCHA ではない。認証、決済、権限付与、機密データ保護の唯一の根拠にしてはならない。
-
-## 3. システム構成
+## 2. システム構成
 
 ```mermaid
-flowchart TB
-  subgraph HOST["埋め込み先サイト（親ページ）"]
-    CONTAINER[".g-recaptcha コンテナ"]
-    API["api.js / grecaptcha API"]
-    FORM["フォーム・送信制御"]
-    CONTAINER --> API
-    API --> FORM
-  end
-  subgraph PAGES["GitHub Pages（同一配信元）"]
-    FRAME["widget/index.html"]
-    UI["チェック UI + チャレンジ UI"]
-    LOGIC["widget.js"]
-    CHALLENGE["challenge.js"]
-    STATE["state.js"]
-    FRAME --> UI --> LOGIC
-    LOGIC --> CHALLENGE
-    LOGIC --> STATE
-  end
-  API -->|"iframe src / width 302px"| FRAME
-  LOGIC -->|"postMessage: ready / resize(height) / result"| API
-  API -->|"postMessage: reset / init"| LOGIC
-  API --> FORM
+flowchart TD
+  U[利用者のブラウザー] --> P[導入サイト]
+  P --> I[PoW iframe / GitHub Pages]
+  I -->|challenge要求| B[導入サイトの検証バックエンド]
+  B -->|challenge ID・salt・difficulty・expiry| I
+  I --> W[Web Worker]
+  W -->|nonce探索| W
+  W -->|nonce・計算結果| I
+  I -->|proof提出| B
+  B --> V{challenge・期限・hash・nonceを検証}
+  V -->|有効| T[短命な検証済みトークン]
+  V -->|無効| F[拒否・再試行]
+  T --> P
 ```
 
-## 4. 配信・埋め込み仕様
+構成要素:
+- **親ページ**: iframe の配置、検証済み状態の受け取り、保護対象操作の制御。
+- **iframe**: UI、challenge 取得、Worker 管理、proof 提出、状態通知。
+- **Web Worker**: SHA-256 等の PoW 計算。DOM 操作は禁止。
+- **導入サイトバックエンド**: challenge 発行、proof 検証、トークン発行、レート制限。
+- **GitHub Pages**: iframe と静的 JS/CSS の配布のみ。
 
-### 4.1 公開 URL
+## 3. PoW の定義
 
-- API: `https://uefn1.github.io/reCAPTCHA/api.js`
-- iframe: `https://uefn1.github.io/reCAPTCHA/widget/`
-- 配信元 Origin: `https://uefn1.github.io`
+### 3.1 ハッシュ条件
 
-URL は `api.js` 内で一元管理する。リポジトリ名・公開パスを変更する場合は URL と本書・導入ガイド・デモを同時に更新する。
+標準方式は SHA-256 の leading-zero-bits 条件とする。
 
-### 4.2 標準埋め込みコード
+`H = SHA-256(domain || challenge_id || salt || nonce)`
 
-```html
-<div
-  class="g-recaptcha"
-  data-theme="light"
-  data-lang="ja"
-  data-size="normal"
-  data-callback="onBotGuardVerified"
-  data-expired-callback="onBotGuardExpired"
-  data-error-callback="onBotGuardError"
-></div>
+proof が有効となる条件:
 
-<script>
-  function onBotGuardVerified(response) {
-    // ブラウザー内での確認完了を UI に反映する。
-    // response はサーバー検証済みトークンではない。
-  }
-  function onBotGuardExpired() {}
-  function onBotGuardError() {}
-</script>
-<script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
+`leadingZeroBits(H) >= difficulty`
+
+- nonce: 64-bit unsigned integer（探索時は安全な表現を使用し、文字列で送信）
+- difficulty: サーバーが決定する整数
+- salt: 暗号学的乱数
+- domain: プロトコル識別子 `BGPOW1`
+- challenge_id: サーバーが生成する一意 ID
+
+連結形式は曖昧さを避けるため、実装では長さ固定または長さ付きバイナリ符号化を使用する。文字列連結を暗黙に行わない。
+
+### 3.2 難易度
+
+- 初期の基準値は 18 leading-zero-bits とする。
+- 実運用値はバックエンドの負荷試験に基づいて設定する。
+- 難易度はサーバーのみが決定する。クライアントからの変更要求は受け付けない。
+- 目標計算時間は通常端末で概ね 0.5〜2.0 秒を目安とし、端末性能・ネットワーク・リスクに応じて調整する。
+- 上限・下限を設定し、極端な計算負荷を防ぐ。
+- 端末性能の自己申告値を信用せず、過去の実測は補助情報としてのみ扱う。
+
+## 4. challenge 発行 API
+
+導入サイトのバックエンドが以下の API を提供する。実際の URL は導入サイトが決める。
+
+### POST /pow/challenge
+
+Request:
+```json
+{
+  "site_id": "public-site-id",
+  "purpose": "form-submit",
+  "client_nonce": "base64url-random"
+}
 ```
 
-### 4.3 iframe の寸法契約
-
-| 項目 | 規定 |
-|---|---|
-| 親コンテナ | 幅 302px、最大幅 100% |
-| iframe | width 302px、max-width 100%、height 初期値 64px |
-| iframe の幅 | 親ページが制御。子から幅変更要求を受け付けない |
-| iframe の高さ | 子の `bg:resize` 通知に従って親 API が変更 |
-| 高さの許容値 | 64〜1000px |
-| スクロール | iframe 内スクロールバーを表示しない |
-| チャレンジ | 通常フロー内に展開し、iframe 高さを拡張 |
-| リサイズ検出 | 子側 `ResizeObserver` + 初期化後の実測 |
-| モバイル | 親コンテナより広くならない |
-
-### 4.4 iframe 属性
-
-API が生成する iframe は次の属性を持つ。
-
-- `title="BotGuard human verification"`
-- `loading="lazy"`
-- `referrerpolicy="strict-origin"`
-- `sandbox="allow-scripts allow-same-origin"`
-- `scrolling="no"`
-
-フォーム送信、トップページ遷移、ポップアップ等の権限は付与しない。
-
-## 5. JavaScript API
-
-### 5.1 API
-
-| API | 動作 |
-|---|---|
-| `grecaptcha.render(target, options)` | 指定コンテナに iframe を生成し widget ID を返す |
-| `grecaptcha.reset(widgetId?)` | チャレンジ・結果を初期化 |
-| `grecaptcha.getResponse(widgetId?)` | 現在のクライアント側応答 ID を返す |
-| `grecaptcha.ready(callback)` | API 初期化後に callback を実行 |
-| `grecaptcha.widgetCount` | 作成済みウィジェット数 |
-
-### 5.2 オプション
-
-- `sitekey`: 公開識別子。秘密情報として扱わない。
-- `theme`: `light` / `dark` / `auto`
-- `lang`: `ja` / `en`
-- `size`: `compact`（既定） / `normal`
-- `mode`: `checkbox` / `challenge`
-- `tabindex`: 整数
-- `callback`: 成功時 callback
-- `expired-callback`: 期限切れ callback
-- `error-callback`: エラー callback
-
-自動描画と明示描画を同一コンテナへ二重に実行しない。API スクリプトはページ内で一度だけ読み込む。
-
-## 6. postMessage プロトコル
-
-### 6.1 方向とメッセージ
-
-| 方向 | type | payload | 用途 |
-|---|---|---|---|
-| 親 → iframe | `bg:init` | theme, lang, size | 初期表示設定 |
-| 親 → iframe | `bg:reset` | なし | 初期状態へ戻す |
-| iframe → 親 | `bg:ready` | version | 初期化完了 |
-| iframe → 親 | `bg:resize` | height | 実測高さの通知 |
-| iframe → 親 | `bg:verified` | verificationId, timestamp | ローカル判定成功 |
-| iframe → 親 | `bg:failed` | reason | 判定失敗 |
-| iframe → 親 | `bg:expired` | なし | 有効期限切れ |
-| iframe → 親 | `bg:error` | code | 初期化・実行エラー |
-
-幅を含む resize payload は禁止する。親は iframe の `contentWindow` と送信元 Origin の両方を検証する。子は `event.source === window.parent` と `event.origin` を検証する。送信時はワイルドカード Origin を使用しない。データ型・メッセージ長・許可 type を検査する。
-
-### 6.2 リサイズ手順
-
-```mermaid
-sequenceDiagram
-  participant P as 親ページ api.js
-  participant I as BotGuard iframe
-  participant R as ResizeObserver
-  P->>I: iframe を width 100% / height 74px で作成
-  I->>I: UI 初期化
-  I->>P: bg:ready
-  I->>R: root を監視
-  R->>I: コンテンツ高さ変化を検出
-  I->>P: bg:resize {height}
-  P->>P: 高さを範囲検証
-  P->>P: iframe.style.height を更新
-  Note over P,I: 幅は親コンテナの CSS が管理し続ける
+Response:
+```json
+{
+  "protocol": "BGPOW1",
+  "challenge_id": "opaque-random-id",
+  "salt": "base64url-encoded-random",
+  "difficulty": 18,
+  "expires_at": 1797000000,
+  "algorithm": "SHA-256-LEADING-ZEROS",
+  "max_attempts": 1
+}
 ```
 
-## 7. UI・チャレンジ要件
+要件:
+- challenge_id と salt は暗号学的乱数で生成する。
+- challenge は site_id、purpose、期限、難易度とサーバー側で関連付ける。
+- 有効期限は原則 2 分以内。
+- 発行時にレート制限を適用する。
+- CORS は許可した導入 origin のみに限定する。
+- challenge 応答に秘密情報を含めない。
 
-- 通常時は横幅 302px 以下のチェック UI を表示する。
-- チャレンジは同じ iframe 内・同じ横幅で下方向へ展開する。
-- 画像選択は 3×3 グリッドとし、タイルは利用可能幅に応じて縮小する。
-- 素材はリポジトリ内の SVG のみを使用する。
-- 日本語・英語、light / dark / auto、compact / normal に対応する。
-- 失敗・期限切れ・成功を明確に通知する。
-- キーボード操作、フォーカス可視化、スクリーンリーダー用ラベルを提供する。
-- `prefers-reduced-motion` を尊重する。
+## 5. proof 提出 API
 
-## 8. 状態管理
+### POST /pow/verify
 
-状態は `INITIALIZING`、`IDLE`、`CHALLENGE`、`FAILED`、`VERIFIED`、`EXPIRED` とする。
+Request:
+```json
+{
+  "protocol": "BGPOW1",
+  "challenge_id": "opaque-random-id",
+  "nonce": "18446744073709551615",
+  "hash": "hex-sha256-result"
+}
+```
+
+成功 Response:
+```json
+{
+  "verified": true,
+  "verification_token": "short-lived-opaque-token",
+  "expires_at": 1797000060
+}
+```
+
+失敗 Response:
+```json
+{
+  "verified": false,
+  "error": "INVALID_PROOF"
+}
+```
+
+検証サーバーは次を必ず確認する:
+1. challenge が存在し、発行済みである。
+2. challenge の有効期限内である。
+3. challenge が未使用である。
+4. site_id と purpose が要求先に一致する。
+5. nonce の形式・範囲が正しい。
+6. サーバー自身が hash を再計算し、申告 hash と一致する。
+7. leading-zero-bits が難易度以上である。
+8. challenge を原子的に使用済みに変更する（二重使用を防止）。
+9. 検証済みトークンを短い有効期限・用途限定で発行する。
+
+## 6. 検証済みトークン
+
+- 既定有効期間: 60 秒。
+- site_id と purpose に束縛する。
+- 一回限りの利用を推奨する。
+- 保護対象 API はトークンをバックエンドで検証する。
+- iframe からの `verified` 通知だけで保護操作を許可してはならない。
+- トークンは URL、ログ、解析情報へ出力しない。
+
+## 7. クライアント状態遷移
 
 ```mermaid
 stateDiagram-v2
   [*] --> INITIALIZING
-  INITIALIZING --> IDLE
-  IDLE --> CHALLENGE
-  CHALLENGE --> VERIFIED
-  CHALLENGE --> FAILED
-  CHALLENGE --> EXPIRED
-  CHALLENGE --> IDLE: reset
-  FAILED --> IDLE
-  EXPIRED --> IDLE
-  VERIFIED --> EXPIRED
-  VERIFIED --> IDLE: reset
-  IDLE --> [*]
+  INITIALIZING --> REQUESTING: iframe初期化
+  REQUESTING --> COMPUTING: challenge受信
+  REQUESTING --> ERROR: API失敗
+  COMPUTING --> SUBMITTING: proof発見
+  COMPUTING --> CANCELLED: 中断
+  COMPUTING --> ERROR: Worker異常
+  SUBMITTING --> VERIFIED: サーバー検証成功
+  SUBMITTING --> FAILED: 検証失敗
+  FAILED --> REQUESTING: 再試行
+  CANCELLED --> REQUESTING: 再開
+  VERIFIED --> EXPIRED: token期限切れ
+  ERROR --> REQUESTING: 再試行
 ```
 
-- 不正な遷移は拒否する。
-- チャレンジは 120 秒で期限切れとする。
-- 連続誤答は 3 回までとし、上限到達時は新しいチャレンジを要求する。
-- 成功状態は 5 分で期限切れとする。
-- reset はタイマー・選択状態・応答 ID を破棄する。
+状態定義:
+- INITIALIZING: iframe 起動
+- REQUESTING: challenge 取得
+- COMPUTING: Worker で計算
+- SUBMITTING: proof 送信
+- VERIFIED: サーバーが検証済み
+- FAILED: proof 無効
+- CANCELLED: 利用者または親ページによる中断
+- EXPIRED: 検証トークン期限切れ
+- ERROR: 通信・実行エラー
 
-## 9. 外部通信・プライバシー
+## 8. Worker と計算制御
 
-- 実行時通信先は GitHub Pages の同一配信元だけとする。
-- 外部 API / CDN / Web Font / analytics / tracking pixel を禁止する。
-- 画像・CSS・JavaScript はリポジトリに同梱する。
-- ユーザー識別子、Cookie、LocalStorage、端末指紋を収集しない。
-- `sitekey` は公開値であり、秘密鍵を埋め込まない。
+- Web Worker を必須の標準経路とする。
+- Worker は小さなバッチ単位で nonce を探索し、進捗を親 iframe に通知する。
+- メインスレッドは表示と操作のみを担当する。
+- visibilitychange で非表示時は計算を一時停止または低速化する。
+- ページ離脱・reset・challenge 期限切れで Worker を terminate する。
+- 同時 Worker 数は既定 1。端末の熱・電力消費を優先する。
+- AbortSignal 相当のキャンセル制御を実装する。
+- 進捗率は推定値であり、正確な残り時間を保証しない。
+- Worker が利用できない場合は計算を強制せず、エラーまたは導入サイト側の代替確認へ移行する。
 
-## 10. セキュリティ
+## 9. iframe / 親ページ通信
 
-- 全ての Pages ファイルは公開情報として扱う。
-- Origin 検証は postMessage の誤受信を防ぐ措置であり、採点の真正性を保証しない。
-- `verificationId` はクライアント側識別子であり、署名済み・サーバー検証済みトークンではない。
-- クライアント側の成功通知だけで重要操作を許可しない。
-- 外部入力を `innerHTML` で挿入しない。
-- sandbox 権限は必要最小限にする。
+親ページは iframe の `contentWindow` と許可 origin の両方を検証する。子 iframe は `event.source === parent` と親 origin を検証する。
 
-## 11. GitHub Pages 運用
+許可メッセージ:
+- 親 → iframe: `bg:init`, `bg:reset`, `bg:cancel`
+- iframe → 親: `bg:ready`, `bg:progress`, `bg:verified`, `bg:failed`, `bg:error`, `bg:resize`
 
-- GitHub Pages の公開元はリポジトリの Settings → Pages で設定する。
-- 公開元の設定は現在のリポジトリ設定を維持する。
-- GitHub Actions による Pages デプロイ workflow は使用しない。
-- `.github/workflows/` に Pages 用 workflow を追加しない。
-- ファイル更新後の公開反映は Pages の設定済み公開元に従う。
+全メッセージに protocol version と instance_id を含める。未知の type、異なる instance_id、過大な payload は破棄する。送信先 origin に `*` を使用しない。
 
-## 12. リポジトリ構成
+## 10. iframe サイズ・UI
 
-```text
-/
-├── README.md
-├── index.html
-├── api.js
-├── widget/
-│   └── index.html
-├── assets/
-│   ├── css/widget.css
-│   └── js/
-│       ├── widget.js
-│       ├── challenge.js
-│       ├── state.js
-│       └── messaging.js
-├── images/*.svg
-├── docs/
-│   ├── SPECIFICATION.md
-│   └── EMBEDDING.md
-└── tests/unit/*.test.mjs
-```
+- 初期幅: 302 CSS px、親領域に合わせて最大 100%。
+- 初期高さ: 64〜72 CSS px。
+- 背景・外枠・境界線は透明。
+- 通常時は最小 UI のみ表示する。
+- 計算中は進捗、経過時間、キャンセルを表示する。
+- 完了時は検証サーバーの成功応答後にのみ成功表示する。
+- 親ページは iframe からの高さ通知だけを反映し、幅は親側で決める。
+- 小画面では折り返し、横スクロールを発生させない。
+- prefers-reduced-motion を尊重する。
 
-未使用の旧埋め込み実装は削除し、埋め込み経路を `api.js` 一つに統一する。
+## 11. セキュリティ要件
 
-## 13. 受け入れ基準
+- HTTPS 必須。
+- challenge の発行・検証はサーバー側で実施。
+- challenge は短命・一回限り。
+- site_id と purpose によるスコープ分離。
+- Origin / CORS / postMessage の厳密な検証。
+- challenge 発行 API と verify API のレート制限。
+- 同一 IP だけに依存しない濫用制御。
+- nonce 探索を無制限に継続させない。
+- DoS を避けるため、サーバーは提出された nonce を一度だけ検証し、探索そのものをサーバーで行わない。
+- proof は自動化を高コスト化する仕組みであり、人間とボットを完全に識別するものではない。
+- 攻撃者は高性能 GPU・分散環境を使える。PoW 単独を唯一の防御にしない。
+- GitHub Pages の静的コードに秘密鍵・API secret を含めない。
 
-- [ ] 標準コードを貼るだけで iframe が表示される。
-- [ ] iframe の横幅が親コンテナを超えない。
-- [ ] PC・スマートフォンで横スクロールが発生しない。
-- [ ] 初期表示時に高さが内容に合う。
-- [ ] チャレンジ開始時に高さだけが自動拡張される。
-- [ ] チャレンジ終了・reset 時に高さが自動縮小される。
-- [ ] iframe の幅を子側のメッセージで変更しない。
-- [ ] 複数ウィジェットを同じページに配置できる。
-- [ ] callback / reset / getResponse / ready が動作する。
-- [ ] postMessage は Origin と iframe source を検証する。
-- [ ] 外部実行時サービスへ通信しない。
-- [ ] Pages workflow を追加しない。
-- [ ] クライアント側判定の限界を README と導入ガイドに明記する。
+## 12. プライバシー
 
-## 14. 変更履歴
+- 標準仕様では指紋採取、広告 ID、外部解析を行わない。
+- IP アドレスはバックエンドのネットワーク通信上観測され得る。保存する場合は導入サイトのプライバシーポリシーに明記する。
+- 端末情報の収集は必要最小限とし、PoW の難易度決定に不要な fingerprinting は行わない。
+- nonce と challenge は認証情報として扱い、必要以上にログへ保存しない。
 
-| バージョン | 日付 | 変更 |
-|---|---|---|
-| 1.0.0 | 2026-12-11 | iframe 幅を親側管理・高さを子側通知に統一。チャレンジを通常フロー化。埋め込み API と通信契約を全面改訂。 |
+## 13. 障害・例外処理
+
+- challenge API timeout: 失敗状態を表示し、再試行可能にする。
+- Worker unavailable: 代替経路へ案内。
+- challenge expired: challenge を破棄し、新規取得。
+- invalid proof: challenge を再利用せず、新規発行。
+- offline: 証明を成立させず、再接続を案内。
+- iframe blocked: 親ページ側に埋め込み失敗を通知できるようにする。
+- バックエンド障害時の fail-open / fail-closed は導入サイトが明示的に選択する。保護操作では既定 fail-closed を推奨。
+
+## 14. 運用・配布
+
+- GitHub Pages は静的 iframe アセットのホスティングに限定。
+- Pages workflow は作成しない。GitHub Pages のブランチ公開設定を利用する。
+- バックエンドは導入サイト自身が用意する。
+- バージョン付き protocol を維持し、互換性のない変更は protocol version を上げる。
+- 外部 CDN、第三者 CAPTCHA、外部 analytics は追加しない。
+
+## 15. 受け入れ基準
+
+1. challenge が導入サイトバックエンドから発行される。
+2. Worker が SHA-256 PoW を UI 非ブロッキングで計算する。
+3. 計算中にキャンセル・リセットできる。
+4. proof をサーバーが再計算し、正しいものだけを受理する。
+5. 期限切れ・再利用・別 site_id の proof を拒否する。
+6. iframe の postMessage が origin/source/instance_id を検証する。
+7. iframe の初期表示がコンパクトで透明背景。
+8. モバイルで横スクロール・過剰な CPU 使用を起こさない。
+9. 外部サービスに通信しない（導入サイト自身の API を除く）。
+10. ドキュメントと実装の protocol version が一致する。
+
+## 16. 実装フェーズ
+
+1. バックエンド API 契約とデータモデル
+2. PoW Worker とハッシュ検証テスト
+3. iframe UI と状態管理
+4. postMessage / 埋め込み API
+5. 導入サイト向けサーバー実装例
+6. セキュリティ・負荷・モバイル試験
+
+この仕様書を以後の実装の唯一の基準とし、旧画像 CAPTCHA のコード・アセット・API は再利用しない。
