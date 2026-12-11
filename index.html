@@ -6,21 +6,22 @@
   <meta name="description" content="BotGuard - iframe embeddable client-side bot deterrence widget">
   <title>BotGuard</title>
   <style>
-    :root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif}
+    :root{font:16px/1.6 system-ui,sans-serif;color-scheme:light dark}
     body{max-width:760px;margin:8vh auto;padding:0 1.25rem;color:CanvasText;background:Canvas}
     a{color:LinkText}code{overflow-wrap:anywhere}
-    iframe{display:block;max-width:100%;border:0}
-    .demo{padding:1rem;border:1px solid GrayText;border-radius:12px}
+    .demo{padding:1rem;border:1px solid GrayText;border-radius:12px;overflow:hidden}
+    .g-recaptcha{display:block;width:302px;max-width:100%}
   </style>
 </head>
 <body>
   <h1>BotGuard</h1>
-  <p>GitHub Pages で動作する iframe 埋め込み型のボット抑止ウィジェットです。</p>
+  <p>GitHub Pages で公開する、iframe 埋め込み型の独立したボット抑止 UI です。</p>
   <section class="demo" aria-label="BotGuard demo">
-    <iframe src="./widget/?theme=auto&amp;lang=ja&amp;size=normal" title="BotGuard demo" width="340" height="210" loading="lazy" referrerpolicy="strict-origin" sandbox="allow-scripts allow-same-origin"></iframe>
+    <div class="g-recaptcha" data-theme="auto" data-lang="ja"></div>
   </section>
   <h2>埋め込み</h2>
   <p><a href="./docs/EMBEDDING.md">導入ガイド</a> · <a href="./docs/SPECIFICATION.md">仕様書</a></p>
   <p><strong>注意:</strong> クライアント内の判定は改ざん可能です。サーバー側のアクセス制御には使用できません。</p>
+  <script src="./api.js" defer></script>
 </body>
 </html>
