@@ -1,58 +1,36 @@
-# Client-only Proof of Work Bot Guard — 仕様書
+# Bot Guard 仕様書
 
-- 仕様: 3.3.0
 - 配布: GitHub Pages（main branch root）
-- UI: iframe
-- バックエンド/API: 使用しない
-- 主PoW: Argon2id WASM（Webpack bundle生成後）
-- 互換フォールバック: 旧SHA-256試作Worker
+- 埋め込み: iframe
+- 計算: Web Worker（Argon2id WASM優先、互換PoWへフォールバック）
+- 外部バックエンド/API: 使用しない
 
-## 1. 目的と保証範囲
-静的ホスティングだけで単純な自動化に計算コストを課す。iframeを含むページが開かれると、訪問者の操作なしにPoWを開始し、完了時に親ページへ通知する。これは人間判定・本人確認・強固なアクセス制御ではない。
+## 1. 基本動作
+1. 埋め込み元ページを開くと、ページ全体を覆う固定オーバーレイを表示する。
+2. iframe中央に認証パネルを表示し、自動でPoWを開始する。
+3. 計算段階、進捗率、経過時間、処理詳細をリアルタイム表示する。
+4. 成功時は親ページへ `recaptcha-demo:verified` を通知し、親ページがオーバーレイを閉じる。
+5. 失敗時は失敗通知と再試行UIを表示する。
 
-利用者は自分のブラウザーを制御できる。JavaScript/Workerの差し替え、成功イベントの偽造、iframeを介さない直接アクセスを防止できない。クライアント側だけで改ざん不能な合否判定を作ることはできない。
+## 2. Cookie
+- Cookie名: `bg_direct_block`
+- 有効期間: 259,200秒（3日）
+- 属性: `Path=/; SameSite=None; Secure`
+- iframe内でCookieが読める場合は計算をスキップし、成功通知を送る。
+- トップレベルで直接開かれた場合はCookieを設定して拒否画面を表示する。
+- 第三者Cookie制限下ではiframe内からCookieを読めず、計算が再実行される場合がある。
 
-## 2. アーキテクチャ
+## 3. Worker構成
+- `src/argon2id-worker.js`: Argon2id 32 MiB / 2 passes / parallelism 1 / 32-byte outputと64段SHA-256 chain。
+- `pow-worker.js`: 互換用のSHA-256ベース試作Worker。メモリ初期化・メモリ演算・探索の進捗を通知。
+- `argon2id-worker.bundle.js`: webpackで生成する配信用バンドル。
 
-```text
-Host page opens
-  └─ iframe (GitHub Pages)
-       ├─ widget.js: load時に自動開始
-       ├─ fresh random salt + nonce
-       ├─ WorkerでPoW
-       │    ├─ Argon2id WASM: 32 MiB / 2 passes / p=1
-       │    └─ 64-round SHA-256 chain
-       ├─ progress / verified / failedをpostMessage
-       └─ resize通知でiframe高さを動的調整（親側listenerが必要）
-```
+## 4. メッセージ
+- `recaptcha-demo:verified`: 認証処理完了
+- `recaptcha-demo:failed`: 計算失敗
+- `recaptcha-demo:reset`: 再計算要求
 
-## 3. Argon2idパラメータ
-- memory: 32,768 KiB
-- passes: 2
-- parallelism: 1
-- tag length: 32 bytes
-- nonce由来のpasswordとセッションsaltを使用
-- WASMはビルド時にWorker bundleへ同梱し、実行時CDNを使わない
+親ページは `event.origin` と `event.source` を検証すること。
 
-これらは初期ベンチマーク値であり、実機測定後に調整する。ビルドbundleがない場合は互換フォールバックが動作し、Argon2id実行とは表示しない。
-
-## 4. iframe通信
-- 成功: `recaptcha-demo:verified`
-- 失敗: `recaptcha-demo:failed`
-- 高さ: `recaptcha-demo:resize`（`height`）
-- リセット: `recaptcha-demo:reset`
-
-親ページはoriginとsourceを検証する。高さ変更には親ページ側のresize listenerが必要。成功通知は利用者が偽造できるため、UI表示以外の用途に使わない。
-
-## 5. UI・プライバシー
-- 最大幅302px、背景透明、黒枠なし
-- iframe読み込み時に自動計算を開始。失敗時のみ再試行ボタンを表示
-- 計算はWorkerで実行
-- 実行時の外部API/CDN/解析サービス/Cookie/localStorageを使用しない
-- GitHub Pagesから静的ファイルを取得する通信のみ
-
-## 6. Build
-リポジトリrootで `npm install && npm run build` を実行し、`worker-argon2.bundle.js` を生成する。生成物はGitHub Pagesで配信されるmain branch rootに含める。
-
-## 7. セキュリティ境界
-challengeと検証コードが同じブラウザー内にある。利用者はWorkerを停止・差し替え、成功イベントを偽造できる。バックエンド等の信頼できる検証者なしに合否判定を改ざん不能にすることはできない。
+## 5. セキュリティと制約
+この仕組みはクライアント側の計算負荷による自動化抑止であり、人間判定ではない。Cookieは利用者が削除・偽造でき、成功通知も偽造できる。GitHub Pagesだけでは直接URLアクセスをサーバー側で拒否できない。第三者CookieをブロックするブラウザではCookieスキップが機能しない場合がある。
