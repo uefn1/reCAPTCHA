@@ -11,7 +11,7 @@ BotGuard は GitHub Pages で配信する独立した iframe 型ウィジェッ�
   class="g-recaptcha"
   data-theme="light"
   data-lang="ja"
-  data-size="normal"
+  data-size="compact"
   data-callback="onBotGuardVerified"
   data-expired-callback="onBotGuardExpired"
 ></div>
@@ -31,7 +31,8 @@ API は自動的に iframe を生成します。手動で iframe を追加した
 
 ## 2. iframe のサイズ設計
 
-- 幅は親コンテナが管理し、標準 302px・最大 100% です。
+- 幅は親コンテナが管理し、最大 302px・親幅に合わせて縮小します。
+- 初期表示は compact サイズ（高さ約 62〜64px）で、外周の黒枠・影を表示しません。
 - 高さは BotGuard が実測して自動変更します。
 - 通常時は低いチェック UI、チャレンジ時は下方向へ伸びます。
 - iframe の幅を子 iframe から変更しません。
@@ -58,7 +59,7 @@ API は自動的に iframe を生成します。手動で iframe を追加した
 |---|---|---|
 | `data-theme` | `light` / `dark` / `auto` | `auto` |
 | `data-lang` | `ja` / `en` | `ja` |
-| `data-size` | `normal` / `compact` | `normal` |
+| `data-size` | `normal`（標準） / `compact`（省スペース） / `compact` | `normal` |
 | `data-mode` | `checkbox` / `challenge` | `checkbox` |
 | `data-sitekey` | 任意の公開識別子 | なし |
 | `data-tabindex` | 整数 | `0` |
