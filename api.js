@@ -53,7 +53,9 @@
       expiredCallback: option(p, data, "expired-callback", null),
       errorCallback: option(p, data, "error-callback", null),
       response: "",
-      frame: null
+      frame: null,
+      loaded: false,
+      pendingReset: false
     };
 
     var url = new URL(WIDGET_URL);
@@ -91,12 +93,17 @@
 
     frame.addEventListener("load", function () {
       if (!frame.contentWindow) return;
+      widget.loaded = true;
       frame.contentWindow.postMessage({
         type: "bg:init",
         theme: theme,
         lang: lang,
         size: size
       }, ORIGIN);
+      if (widget.pendingReset) {
+        widget.pendingReset = false;
+        frame.contentWindow.postMessage({ type: "bg:reset" }, ORIGIN);
+      }
     }, { once: true });
 
     return String(widget.id);
@@ -111,8 +118,12 @@
 
   function reset(id) {
     var widget = getWidget(id);
-    if (!widget || !widget.frame.contentWindow) return;
+    if (!widget) return;
     widget.response = "";
+    if (!widget.loaded || !widget.frame.contentWindow) {
+      widget.pendingReset = true;
+      return;
+    }
     widget.frame.contentWindow.postMessage({ type: "bg:reset" }, ORIGIN);
   }
 
