@@ -1,77 +1,43 @@
-# iframe埋め込み・認証後ロード
+# iframe埋め込み・全画面認証オーバーレイ
 
-## 基本方針
+## 動作仕様
+- iframe URLを単独で開いた場合、3日間有効な `bg_direct_block` Cookieを発行し、直接アクセスを拒否します。
+- 他サイトのiframe内ではCookieを確認し、存在すれば計算を実行せず成功通知を返します。
+- Cookieがなければiframe読み込み時に自動で計算します。
+- 親ページ側は画面全体を覆う固定オーバーレイを表示し、成功通知後にオーバーレイを閉じます。
+- 計算失敗時はオーバーレイ内に再試行UIを表示します。
 
-保護したいHTML・画像・CSS・JavaScriptを最初のHTMLから参照しないでください。最初にBot Guardのiframeだけを生成し、計算完了通知を受け取った後で、保護コンテンツを取得・挿入します。
-
-## 推奨コード
-
-次の例では、認証計算が終わるまで `protected-content.html` を取得しません。メッセージ監視をiframe読み込み前に登録し、通知の取りこぼしを防ぎます。
+## 埋め込みコード
 
 ```html
-<div id="bot-guard"></div>
-<p id="guard-status">確認中です…</p>
-<main id="protected-content" hidden></main>
+<div id="protected-content" hidden></div>
+<div id="bot-guard-overlay" style="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:grid;place-items:center">
+  <iframe id="bot-guard-frame" title="Bot Guard" src="https://uefn1.github.io/reCAPTCHA/"
+    allow="cross-origin-isolated" style="width:100%;height:100%;border:0;background:transparent"></iframe>
+</div>
 <script>
-(async () => {
+(() => {
   const origin = "https://uefn1.github.io";
-  const mount = document.getElementById("bot-guard");
-  const status = document.getElementById("guard-status");
+  const frame = document.getElementById("bot-guard-frame");
+  const overlay = document.getElementById("bot-guard-overlay");
   const content = document.getElementById("protected-content");
-  const frame = document.createElement("iframe");
-  frame.title = "Bot Guard";
-  frame.width = "302";
-  frame.height = "86";
-  frame.loading = "eager";
-  frame.referrerPolicy = "strict-origin-when-cross-origin";
-  frame.style.cssText = "display:block;border:0;background:transparent;max-width:100%";
-
-  let settled = false;
-  const onMessage = async event => {
+  let finished = false;
+  addEventListener("message", async event => {
     if (event.origin !== origin || event.source !== frame.contentWindow) return;
     const data = event.data || {};
-    if (data.type === "recaptcha-demo:resize") {
-      frame.style.height = Math.max(60, Math.min(180, Number(data.height) || 86)) + "px";
-      return;
-    }
-    if (data.type === "recaptcha-demo:failed") {
-      status.textContent = "確認に失敗しました。再試行してください。";
-      return;
-    }
-    if (data.type !== "recaptcha-demo:verified" || settled) return;
-    settled = true;
-    window.removeEventListener("message", onMessage);
-    status.textContent = "確認完了。コンテンツを読み込んでいます…";
-    try {
-      // 成功通知を受け取るまで保護コンテンツへのリクエストは行わない
-      const response = await fetch("/protected-content.html", {
-        credentials: "same-origin", cache: "no-store"
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      content.innerHTML = await response.text();
-      content.hidden = false;
-      status.remove();
-    } catch (error) {
-      status.textContent = "コンテンツを読み込めませんでした。";
-    }
-  };
-  window.addEventListener("message", onMessage);
-  frame.src = origin + "/";
-  mount.appendChild(frame);
+    if (data.type === "recaptcha-demo:failed") return;
+    if (data.type !== "recaptcha-demo:verified" || finished) return;
+    finished = true;
+    overlay.remove();
+    // 認証後に必要なコンテンツを表示する場合はここで読み込む
+    content.hidden = false;
+  });
 })();
 </script>
 ```
 
-`/protected-content.html` は実際のサイトのURLに置き換えてください。相対URLの場合はサイトの配置パスに合わせてください。
+## Cookieの注意点
+Cookieは `SameSite=None; Secure; Path=/; Max-Age=259200` で設定します。ただしCookieは `uefn1.github.io` のドメインに属します。第三者CookieをブロックするSafari等では、他サイトに埋め込まれたiframeからCookieを読み取れない場合があります。その場合はCookieが存在していても計算が実行されます。また、Cookieはブラウザ側で削除・偽造できるため、アクセス制御のセキュリティ保証にはなりません。
 
-## サンプル
-`examples/gated-page.html` は、iframeの計算完了後にだけ `protected-content.html` を取得する実例です。
-
-## 動作
-- iframe内のwidget.jsが読み込まれると自動でPoWを開始。
-- 親ページは成功通知を受け取るまで保護コンテンツをfetchしない。
-- 高さ通知を受け取ってiframeの高さを調整。
-- 計算失敗時はiframe内に再試行ボタンを表示。
-
-## セキュリティ上の制約
-これは通常のページ表示でコンテンツ取得を遅らせるクライアント側ゲートです。コンテンツURLが公開されていれば直接アクセスでき、成功イベントも偽造できます。機密データや重要操作の保護には使えません。実際のアクセス制御にはサーバー側での検証と認可が必要です。
+## 制約
+GitHub Pagesのみのクライアント実装です。直接アクセス拒否は画面上の制御であり、URL自体をサーバー側で拒否するものではありません。
