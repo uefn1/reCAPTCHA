@@ -1,21 +1,21 @@
 # PoWアルゴリズム
 
-## 現行プロトタイプ v1
-1. `crypto.getRandomValues`で128-bit saltを生成する。
-2. 新しいnonceを生成する。
-3. SHA-256(salt || nonce)から32-bit seedを導出する。
-4. xorshift32で8 MiBのUint32ワーキングセットを初期化する。
-5. 2回のデータ依存メモリ混合パスを実行する。
-6. ワーキングセットをサンプリングし、SHA-256の先頭16 bitが0になるcounterを探索する。
-7. counterとdigestをUIへ返す。
+## Argon2id経路（bundle生成後）
+1. Web Cryptoで128-bit saltと新しいnonceを生成する。
+2. `password = SHA-256("BGPOW-ARGON2ID-V1|" || nonce)` を導出する。
+3. Argon2idを実行する（memory=32,768 KiB、passes=2、parallelism=1、tag=32 bytes）。
+4. `state0 = SHA-256("BGPOW3|" || salt || nonce)`。
+5. 64段のハッシュチェーンを計算する。
+   `state(i+1) = SHA-256(state(i) || argonOutput || uint32_be(i))`
+6. Argon2id出力と最終digestをローカルUIへ返す。
 
-この方式は独自のメモリ混合型PoW試作であり、Argon2idでも標準化されたパスワードハッシュでもない。暗号学的な強度をArgon2idと同等と説明してはならない。
+この設計は1回のメモリ負荷型計算を課す方式で、SHA-256のleading-zero探索ではない。クライアントがchallengeと検証処理を制御するため、proofは真正な人間判定ではない。
 
-## 次段階 v2
-ライセンスと保守状況を確認したArgon2id実装を選定し、WASMをリポジトリに同梱して置き換える。初期ベンチマーク値はmemory=32 MiB、iterations=2、parallelism=1、output=32 bytesとする。端末性能を測定して調整する。
+## 旧Workerフォールバック
+Argon2id bundleが未生成、またはWorkerスクリプトをロードできない場合は、既存の8 MiBメモリ混合型SHA-256試作Workerを実行する。これはArgon2idと同等ではなく、暫定互換動作である。
 
-## 検証上の制約
-challengeも検証コードも同じブラウザー内にある。利用者はWorkerを停止したり、コードを差し替えたり、成功イベントを直接送信できる。バックエンド等の信頼できる検証者なしに、合否判定を改ざん不能にすることはできない。
+## Build
+`npm install && npm run build` でWebpackがWASMをworker bundleに埋め込み、rootに `worker-argon2.bundle.js` を生成する。公開ページの実行時は同梱bundleのみを使う。
 
 ## チューニング
-低価格Android/iOS端末を含む実機で実行時間とメモリ使用量を計測し、操作遅延とメモリ圧迫を避ける。PoW成功を人間である証明として扱わない。
+32 MiB / 2 passes / parallelism 1は初期値。実機の実行時間、ピークメモリ、発熱、電池消費を測定して調整する。メモリ割当や実行失敗時はfail-closedにする。
