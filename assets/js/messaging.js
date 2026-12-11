@@ -23,7 +23,9 @@ export function createMessenger() {
       const data = event.data;
       if (!data || typeof data !== "object" || Array.isArray(data)) return;
       if (typeof data.type !== "string" || !ALLOWED_FROM_PARENT.has(data.type)) return;
-      if (JSON.stringify(data).length > MAX_MESSAGE_LENGTH) return;
+      try {
+        if (JSON.stringify(data).length > MAX_MESSAGE_LENGTH) return;
+      } catch { return; }
 
       if (data.type === "bg:init") {
         handler({
