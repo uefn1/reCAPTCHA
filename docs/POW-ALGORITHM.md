@@ -1,31 +1,21 @@
-# PoW アルゴリズム設計（クライアント完結版）
+# PoWアルゴリズム
 
-## 概要
-Argon2idを中心としたメモリ負荷型計算と多段ハッシュチェーンを組み合わせる。計算はWeb Worker内のローカル同梱WASMで行う。challengeはクライアント生成であり、署名者・サーバー検証者は存在しない。
+## 現行プロトタイプ v1
+1. `crypto.getRandomValues`で128-bit saltを生成する。
+2. 新しいnonceを生成する。
+3. SHA-256(salt || nonce)から32-bit seedを導出する。
+4. xorshift32で8 MiBのUint32ワーキングセットを初期化する。
+5. 2回のデータ依存メモリ混合パスを実行する。
+6. ワーキングセットをサンプリングし、SHA-256の先頭16 bitが0になるcounterを探索する。
+7. counterとdigestをUIへ返す。
 
-## 入力
-- protocol: `BGPOW3`
-- salt: `crypto.getRandomValues()`で生成した16 bytes以上
-- session nonce: 16 bytes以上
-- memory: 初期32 MiB
-- iterations: 初期2
-- parallelism: 1
-- output: 32 bytes
+この方式は独自のメモリ混合型PoW試作であり、Argon2idでも標準化されたパスワードハッシュでもない。暗号学的な強度をArgon2idと同等と説明してはならない。
 
-## 手順
-1. 起動ごとにsaltとsession nonceを生成。
-2. WorkerでArgon2idを実行。
-3. `state0 = SHA-256(protocol || salt || nonce)`。
-4. 各段階で `state(i+1) = SHA-256(state(i) || argonOutput || uint32_be(i))` を計算。
-5. 最終digestと計算メタデータをローカル照合。
-6. 条件成立時にUIを完了状態へ遷移。
+## 次段階 v2
+ライセンスと保守状況を確認したArgon2id実装を選定し、WASMをリポジトリに同梱して置き換える。初期ベンチマーク値はmemory=32 MiB、iterations=2、parallelism=1、output=32 bytesとする。端末性能を測定して調整する。
 
-## 制限
-- memory上限を超える設定は禁止。
-- 実行時間上限を設ける。
-- Workerは同時1個を標準とする。
-- cancel時はWorkerをterminateする。
-- 端末性能に応じて設定を段階化するが、端末fingerprintingは行わない。
+## 検証上の制約
+challengeも検証コードも同じブラウザー内にある。利用者はWorkerを停止したり、コードを差し替えたり、成功イベントを直接送信できる。バックエンド等の信頼できる検証者なしに、合否判定を改ざん不能にすることはできない。
 
-## セキュリティ上の限界
-ローカル生成challengeにはサーバー署名がなく、ローカル照合も改変可能。WASMや難読化で解析コストは増やせても、攻撃者が検証関数を置き換えることは防げない。PoWは人間判定ではなく計算コストの付与である。
+## チューニング
+低価格Android/iOS端末を含む実機で実行時間とメモリ使用量を計測し、操作遅延とメモリ圧迫を避ける。PoW成功を人間である証明として扱わない。
