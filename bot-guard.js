@@ -1,5 +1,6 @@
 (()=>{"use strict";
-const $=id=>document.getElementById(id);let worker=null,timeout=null,running=false,completed=false,startAt=0,clock=null,finishTimer=null;\nconst MIN_VISIBLE_MS=3000;
+const $=id=>document.getElementById(id);let worker=null,timeout=null,running=false,completed=false,startAt=0,clock=null,finishTimer=null;
+const MIN_VISIBLE_MS=3000;
 const COOKIE="bg_direct_block";
 function setBlockCookie(){document.cookie=COOKIE+"=1; Max-Age=259200; Path=/; SameSite=None; Secure"}
 function notify(type,data={}){if(parent!==window)parent.postMessage({type:"recaptcha-demo:"+type,...data},"*")}
@@ -7,7 +8,8 @@ function directBlock(){setBlockCookie();document.body.innerHTML='<main style="bo
 function elapsed(){$("elapsed").textContent=((performance.now()-startAt)/1000).toFixed(1)+" 秒"}
 function setProgress(percent,phase,detail){const p=Math.max(0,Math.min(100,Number(percent)||0));$("progress-fill").style.width=p+"%";$("percent").textContent=Math.floor(p)+"%";$("phase").textContent=phase||"処理中";$("detail").textContent=detail||"処理中"}
 function stop(){if(timeout)clearTimeout(timeout);timeout=null;if(clock)clearInterval(clock);clock=null;if(worker){worker.terminate();worker=null}running=false}
-function fail(message="検証に失敗しました。再試行してください"){stop();$("status").textContent=message;$("retry").hidden=false;notify("failed")}
+function notifyAfterMinimum(type,data={}){const remaining=Math.max(0,MIN_VISIBLE_MS-(performance.now()-startAt));if(finishTimer)clearTimeout(finishTimer);finishTimer=setTimeout(()=>{finishTimer=null;notify(type,data)},remaining)}
+function fail(message="検証に失敗しました。再試行してください"){stop();$("status").textContent=message;$("retry").hidden=false;notifyAfterMinimum("failed")}
 function launch(salt,nonce,useArgon){stop();running=true;const url=useArgon?"argon2id-worker.bundle.js":"pow-worker.js";try{worker=new Worker(url)}catch(e){if(useArgon){launch(salt,nonce,false);return}fail("計算Workerを起動できませんでした");return}
  worker.onerror=()=>{if(useArgon){launch(salt,nonce,false);return}fail("計算Workerを起動できませんでした")};timeout=setTimeout(()=>fail("計算がタイムアウトしました"),180000);
  worker.onmessage=e=>{const d=e.data||{};if(d.type==="progress"){$("status").textContent=d.phase==="memory-init"?"計算領域を初期化しています":d.phase==="memory-mix"?"メモリ計算を実行しています":d.phase==="argon2id"?"Argon2idを実行しています":d.phase==="hash-chain"?"ハッシュを検証しています":d.phase==="search"?"認証条件を探索しています":"認証処理を実行しています";setProgress(d.percent,d.phase==="memory-init"?"メモリ初期化":d.phase==="memory-mix"?"メモリ演算":d.phase==="search"?"ハッシュ探索":d.phase==="argon2id"?"Argon2id":d.phase==="hash-chain"?"検証":"初期化",d.detail||"処理中");return}
