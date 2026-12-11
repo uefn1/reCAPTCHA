@@ -1,7 +1,7 @@
 const enc=new TextEncoder();
 async function sha(data){return new Uint8Array(await crypto.subtle.digest("SHA-256",data))}
 function leadingZeroBits(a,n){for(let i=0;i<n;i++)if(a[i>>3]&(1<<(7-(i&7))))return false;return true}
-const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+const yieldUI=()=>new Promise(r=>setTimeout(r,12));
 async function memoryMix(seed){
  const a=new Uint32Array(8*1024*1024);let x=seed>>>0;const chunk=65536;
  self.postMessage({type:"progress",phase:"memory-init",percent:2,detail:"32 MiBメモリ領域を確保"});
