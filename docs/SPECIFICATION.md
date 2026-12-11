@@ -16,9 +16,9 @@
 - Cookie名: `bg_direct_block`
 - 有効期間: 259,200秒（3日）
 - 属性: `Path=/; SameSite=None; Secure`
-- iframe内でCookieが読める場合は計算をスキップし、成功通知を送る。
-- トップレベルで直接開かれた場合はCookieを設定して拒否画面を表示する。
-- 第三者Cookie制限下ではiframe内からCookieを読めず、計算が再実行される場合がある。
+- Cookieを合格判定・計算省略に使用しない。iframeではCookieの有無に関係なく毎回PoWを実行する。
+- トップレベルで直接開かれた場合はCookieを設定し、アクセス拒否画面を表示する。Cookieは直接アクセスの拒否用途に限定する。
+- 第三者Cookie制限下では直接アクセス記録Cookieが保存されない場合があるが、iframeの計算・合格判定には影響しない。
 
 ## 3. Worker構成
 - `src/argon2id-worker.js`: Argon2id 64 MiB / 3 passes / parallelism 1 / 32-byte outputと128段SHA-256 chain。
@@ -33,4 +33,4 @@
 親ページは `event.origin` と `event.source` を検証すること。
 
 ## 5. セキュリティと制約
-この仕組みはクライアント側の計算負荷による自動化抑止であり、人間判定ではない。Cookieは利用者が削除・偽造でき、成功通知も偽造できる。GitHub Pagesだけでは直接URLアクセスをサーバー側で拒否できない。第三者CookieをブロックするブラウザではCookieスキップが機能しない場合がある。
+この仕組みはクライアント側の計算負荷による自動化抑止であり、人間判定ではない。Cookieは直接アクセス拒否の補助記録にすぎず、利用者が削除・偽造できる。成功通知も偽造できる。GitHub Pagesだけでは直接URLアクセスをサーバー側で拒否できない。第三者CookieをブロックするブラウザではCookieスキップが機能しない場合がある。
