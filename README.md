@@ -9,7 +9,7 @@ BotGuard は GitHub Pages で公開する、iframe 埋め込み型の独立し�
 <script src="https://uefn1.github.io/reCAPTCHA/api.js" async defer></script>
 ```
 
-API が iframe を自動生成します。幅は親コンテナに合わせて最大 302px、**高さはチャレンジ表示に応じて自動調整**されます。iframe の高さを固定しないでください。
+API が iframe を自動生成します。幅は親コンテナに合わせて最大 302px、既定は compact（約 64px）で、**高さはチャレンジ表示に応じて自動調整**されます。外周は透明・枠線なしです。iframe の高さを固定しないでください。
 
 詳しくは [埋め込みガイド](docs/EMBEDDING.md) と [仕様書](docs/SPECIFICATION.md) を参照してください。
 
