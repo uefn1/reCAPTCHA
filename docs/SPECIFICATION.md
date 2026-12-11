@@ -1,147 +1,75 @@
-# Client-only Proof of Work Bot Guard — 完全仕様書
+# Client-only Proof of Work Bot Guard — 仕様書
 
-- 仕様: 3.0.0
-- 動作方式: 完全クライアントサイド
-- バックエンド/API: 使用しない
-- 配布: GitHub Pages
+- 仕様: 3.1.0
+- 配布: GitHub Pages（main branch root）
 - UI: iframe
-- PoW: Argon2id WASM + 多段ハッシュ
-- セキュリティ分類: 自動化抑止・計算コスト付与（強固なアクセス制御ではない）
+- バックエンド/API: 使用しない
+- 現行PoW: Worker内の独自メモリ混合型SHA-256試作
+- 将来候補: ローカル同梱Argon2id WASM（未実装）
 
 ## 1. 目的と保証範囲
+静的ホスティングだけで動作し、単純な自動化に計算コストを課す。これはボット抑止の補助策であり、人間判定・本人確認・強固なアクセス制御ではない。
 
-サーバーを追加せず、静的ホスティングだけで動く PoW ウィジェットを提供する。一般的な単純スクリプトや大量の低コスト試行に計算負荷を課す。
+利用者は自分のブラウザーを制御できる。JavaScript/Workerの差し替え、成功イベントの偽造、iframeを介さない直接アクセスを防止できない。クライアント側だけで改ざん不能な合否判定を作ることはできない。
 
-**保証しないこと:** 利用者が開発者ツール、改変ブラウザー、スクリプト注入、WASM差し替えを使ってローカルの成功状態を偽装することの防止。ブラウザー内の判定は利用者の管理下にあり、検証者も秘密鍵もないため、完全な改ざん耐性は成立しない。保護サイトがクライアントからの「合格」通知を信頼して重要操作を許可してはならない。
+## 2. 現行アーキテクチャ
 
-## 2. アーキテクチャ
-
-```mermaid
-flowchart TD
-  A[親ページ] --> B[GitHub Pages iframe]
-  B --> C[セッション乱数生成]
-  C --> D[Worker]
-  D --> E[Argon2id WASM]
-  E --> F[多段ハッシュチェーン]
-  F --> G[ローカル結果照合]
-  G --> H{ローカルポリシー}
-  H -->|条件成立| I[UIを完了表示]
-  H -->|不成立| J[再試行・エラー]
-  I --> K[親ページへ通知]
-  K -.-> L[親ページ側の表示制御のみ]
+```text
+Host page
+  └─ iframe (GitHub Pages)
+       ├─ HTML/CSS compact transparent UI
+       ├─ widget.js: random salt + nonce / UI state
+       └─ worker.js
+            ├─ 8 MiB working set initialization
+            ├─ two data-dependent memory-mixing passes
+            └─ SHA-256 proof search (16 leading zero bits)
+                 └─ local success notification via postMessage
 ```
 
-すべての処理は利用者のブラウザー内で完結する。challenge 発行サーバー、proof 検証サーバー、トークン発行サーバーは存在しない。
+## 3. チャレンジ処理
+1. Web Cryptoで128-bit saltを生成する。
+2. nonceを新規生成する。
+3. Workerへsalt/nonceを渡す。
+4. WorkerでSHA-256を使ったメモリ混合型PoWを実行する。
+5. digestの先頭16 bitが0となるcounterを探索する。
+6. 完了時にローカルUIを更新し、親ページへ `recaptcha-demo:verified` を送信する。
+7. エラー時は成功扱いせず、失敗通知を送る。
 
-## 3. 脅威モデル
+現行アルゴリズムは独自試作であり、Argon2idではない。暗号学的強度をArgon2id相当と説明してはならない。
 
-### 対象とする抑止対象
-- 固定値を返すだけの単純な自動化
-- PoWを実行しない低機能クライアント
-- 同一の計算結果を再利用する単純なリプレイ
-- 低コストで大量アクセスするスクリプト
+## 4. iframe通信
+成功通知の形式:
+`{ type: "recaptcha-demo:verified", version: 1, salt, nonce, counter, digest }`
 
-### 防げない攻撃
-- JavaScript関数の差し替え
-- Worker/WASMの改変・置換
-- 成功状態やpostMessageの偽造
-- PoWを正規に計算する高度なボット
-- ブラウザーを自動操作する実行環境
-- iframeを読み込まず保護サイトへ直接アクセスする行為
+失敗通知:
+`{ type: "recaptcha-demo:failed" }`
 
-## 4. PoW 構成
+リセット要求:
+`{ type: "recaptcha-demo:reset" }`
 
-### 4.1 セッションchallenge
-iframe 起動時に `crypto.getRandomValues()` で128-bit以上のsaltとsession nonceを生成する。乱数生成に失敗した場合は成功扱いにせず、エラーにする。
+親ページはoriginとsourceを検証すること。ただし通知自体は利用者が偽造できるため、UI表示以外の用途に使わない。
 
-challengeはローカル生成であり、サーバー署名されない。したがって、外部から真正性を検証できるchallengeではない。
+## 5. UI要件
+- 最大幅302px、背景透明、黒枠なし
+- キーボード操作可能、focus-visibleを表示
+- 計算はWorkerで実行し、メインスレッドを塞がない
+- 進捗表示とエラー表示
+- 親ページがiframeサイズを管理する
+- 計算中の高さは約130pxを目安とする
 
-### 4.2 メモリ負荷型計算
-Argon2idをWASMで実行する。WASMバイナリはリポジトリに同梱し、実行時に外部から取得しない。
+## 6. 通信・プライバシー
+実行時の外部API、CDN、解析サービス、Cookie、localStorage、フィンガープリント収集を使用しない。GitHub Pagesから静的ファイルを取得する通信のみ発生する。
 
-初期ベンチマーク設定:
-- メモリ: 32 MiB
-- time cost: 2
-- parallelism: 1
-- 出力: 32 bytes
+## 7. 次段階
+- ライセンスと保守状況を確認したArgon2id WASMをローカル同梱して現行試作を置換する。
+- Workerキャンセル、タイムアウト、メモリ上限を追加する。
+- iOS/Android/desktopで実測し、負荷を調整する。
+- ブラウザー自動テストを追加する。
 
-これらは初期計測値であり、低性能端末の実測に基づき調整する。ユーザー端末でメモリ枯渇を起こさない。最大メモリ・最大実行時間を設ける。
-
-### 4.3 多段ハッシュチェーン
-`state0 = H("BGPOW3" || salt || sessionNonce)`
-`state(i+1) = H(state(i) || argonOutput || uint32(i))`
-
-複数段の結果を結合して最終digestを生成する。全段階で同一の正規化形式を用い、曖昧な文字列連結を避ける。
-
-このチェーンは単純な固定値返却や再利用を難しくするための計算設計であり、改変されたクライアントを認証するものではない。
-
-## 5. ローカル合否判定
-
-- Workerから返された結果を複数の独立関数で照合する。
-- nonce、salt、digestの形式と範囲を確認する。
-- 設定された計算段数・メモリ制限・時間制限を確認する。
-- 不正形式、例外、Worker異常、WASMロード失敗は失敗扱い。
-- 成功通知はUI状態の更新に限る。
-
-**重要:** これらの検査はすべてクライアント内にあるため、攻撃者は検査関数自体を差し替えられる。難読化、WASM化、複数ファイル分割は解析コストを上げるだけで、信頼境界にはならない。
-
-## 6. 実行構成
-
-- メインスレッド: UI、状態管理、キャンセル
-- Web Worker: 計算制御
-- WASM: Argon2id・ハッシュ処理
-- iframe: UI分離、親ページとの通信
-
-Workerは既定1個。計算中はキャンセル可能。ページが非表示になった場合は一時停止または中断する。モバイルの発熱・電池消費を優先して制限する。
-
-## 7. iframe通信
-
-親→子: `bg:init`, `bg:reset`, `bg:cancel`
-子→親: `bg:ready`, `bg:progress`, `bg:verified`, `bg:failed`, `bg:error`, `bg:resize`
-
-各メッセージに protocol、instance_id、type、payloadを含める。双方でoriginとsourceを確認し、targetOriginにワイルドカードを使用しない。
-
-ただし、親ページ側のコードも利用者が制御できる。postMessageの検証は他サイトからの誤通信を防ぐためのものであり、本人性やPoWの真正性を保証しない。
-
-## 8. UI・サイズ
-
-- 初期幅302px、親コンテナに合わせて縮小
-- 初期高さ68px、計算中のみ必要な高さへ拡張
-- iframeと内部rootの背景は透明
-- 外枠・黒枠・不要な影はなし
-- 進捗、キャンセル、再試行を表示
-- prefers-reduced-motionを尊重
-- 小画面で横スクロールを発生させない
-
-## 9. プライバシー・通信
-
-- 外部サービスへの通信なし
-- 外部CDNなし
-- Cookie・localStorageへの識別情報保存なし
-- フィンガープリント収集なし
-- PoW計算は端末内で完結
-- GitHub Pagesから静的ファイルを取得する通信のみ
-
-## 10. 実装要件
-
-1. Argon2id WASMをライセンス確認のうえリポジトリへ同梱する。
-2. WASMとJSのバージョンを固定する。
-3. Workerのキャンセルとタイムアウトを実装する。
-4. メモリ上限を設定し、端末別ベンチマークを行う。
-5. 乱数生成失敗・WASM異常・Worker異常を成功扱いしない。
-6. iframe通信をorigin/source/instance_idで検証する。
-7. 旧画像CAPTCHA実装を復活させない。
-
-## 11. 受け入れ基準
-
-- ネットワーク通信がGitHub Pagesの静的アセット取得以外に発生しない。
-- PoWがWorker内で実行される。
-- Argon2id WASMがローカル同梱される。
-- 計算中にUIが応答し、キャンセルできる。
-- 乱数・WASM・Workerの異常をfail-closedで扱う。
-- iframeが透明・コンパクトである。
-- ドキュメントにクライアント改ざんを完全防止できない旨を明記する。
-
-## 12. セキュリティ上の最終結論
-
-バックエンドなしという制約を守る場合、この製品は「ボットを完全に遮断する認証器」ではなく「通常の自動化に計算負荷を課す静的ウィジェット」である。サーバー側での保護が必要な場合、クライアントの合格通知を認可根拠にしてはならない。
+## 8. 受け入れ基準
+- GitHub Pages rootで表示できる。
+- iframeで埋め込める。
+- 実行時に外部サービスへ接続しない。
+- 計算がWorker内で行われる。
+- salt/nonceを毎回新規生成する。
+- クライアント判定を信頼できる認可として扱わない。
