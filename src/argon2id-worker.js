@@ -39,7 +39,7 @@ self.onmessage = async event => {
       state = await sha256(concat(state, argonOutput, index));
       if ((i & 15) === 15) {
         self.postMessage({ type: "progress", phase: "hash-chain", percent: 20 + Math.round((i + 1) / 128 * 75) });
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 35));
       }
     }
     self.postMessage({ type: "done", proof: { algorithm: "Argon2id", memoryKiB: 65536, passes: 3, parallelism: 1, output: hex(argonOutput), digest: hex(state) } });
