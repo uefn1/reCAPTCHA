@@ -1,32 +1,34 @@
-# Client-only Proof of Work Bot Guard
+# Bot Guard
 
-バックエンド不要でGitHub Pagesから配信する、iframe埋め込み型の自動化抑止ウィジェットです。
+GitHub Pagesで配信する、iframe埋め込み型のクライアントサイドPoWウィジェットです。埋め込みページ全体を覆うオーバーレイ内で自動計算し、中央パネルに段階・進捗率・経過時間・処理状況を表示します。
 
-## 現在の実装
-- コンパクトで背景透過のiframe UI
-- Argon2id WASM Workerのビルド構成（MIT、argon2id 1.0.1）
-- Argon2id設定: 32 MiB / 2 passes / parallelism 1 / 32-byte output
-- Argon2id bundleが存在しない場合の旧Workerフォールバック
-- セッションごとの暗号学的salt/nonce
-- 進捗表示、タイムアウト、親ページへのpostMessage通知
-- 実行時の外部API/CDN/解析サービスへの通信なし
+## 現在の構成
+- `index.html`: ウィジェット画面
+- `bot-guard.css`: 全画面認証パネルのスタイル
+- `bot-guard.js`: Cookie判定、計算制御、親ページ通知
+- `pow-worker.js`: SHA-256ベースの互換PoW Worker
+- `src/argon2id-worker.js`: Argon2id WASM Workerソース
+- `webpack.config.cjs`: Argon2id Workerのビルド設定
 
-## ビルド
-Argon2id WASMを静的ファイルに同梱するには、リポジトリrootで次を実行します。
+## 動作
+- iframe内でCookieを確認し、存在すれば計算をスキップします。
+- CookieがなければWorkerでPoWを実行し、詳細な進捗を表示します。
+- 成功時に `recaptcha-demo:verified` を親ページへpostMessageします。
+- トップレベルで直接開かれた場合は3日間のCookieを設定し、拒否画面を表示します。
 
+## Build
 ```sh
 npm install
 npm run build
 ```
-
-これにより `worker-argon2.bundle.js` が生成されます。npmへの接続はビルド時だけで、公開ページの実行時には外部接続しません。GitHub Pagesはmain branch rootを公開する設定のまま利用できます。
-
-## セキュリティ境界
-クライアントだけではローカル合格判定の改ざんを防止できません。PoWは単純な自動化に計算コストを課すものです。重要な認可・決済・アカウント保護には使用しないでください。
+生成物は `argon2id-worker.bundle.js` です。ビルド生成物が存在しない場合は互換Workerへフォールバックします。
 
 ## ドキュメント
 - [仕様書](docs/SPECIFICATION.md)
-- [PoWアルゴリズム](docs/POW-ALGORITHM.md)
-- [Argon2id導入](docs/ARGON2ID-INTEGRATION.md)
 - [埋め込み方法](docs/EMBEDDING.md)
-- [実装状況](docs/IMPLEMENTATION-STATUS.md)
+- [PoWアルゴリズム](docs/POW.md)
+- [Argon2id](docs/ARGON2ID.md)
+- [ビルド状況](docs/BUILD-STATUS.md)
+
+## 制約
+CookieはGitHub Pagesのドメインに属します。第三者Cookieを拒否するブラウザでは埋め込み先から読めないことがあります。クライアント側CookieやpostMessageは偽造可能であり、サーバー認証・強固なアクセス制御の代替にはなりません。
