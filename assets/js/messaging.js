@@ -1,11 +1,12 @@
 const PREFIX = "bg:";
 const MAX_MESSAGE_LENGTH = 2048;
+const ALLOWED_FROM_PARENT = new Set(["bg:init", "bg:reset"]);
 
 export function createMessenger() {
   let trustedOrigin = null;
   try {
     if (document.referrer) trustedOrigin = new URL(document.referrer).origin;
-  } catch { /* no trustworthy referrer; messaging stays disabled */ }
+  } catch { /* messaging remains disabled without a trustworthy parent origin */ }
 
   function send(type, payload = {}) {
     if (!trustedOrigin || window.parent === window) return false;
@@ -21,12 +22,17 @@ export function createMessenger() {
       if (event.source !== window.parent || !trustedOrigin || event.origin !== trustedOrigin) return;
       const data = event.data;
       if (!data || typeof data !== "object" || Array.isArray(data)) return;
-      if (typeof data.type !== "string" || !data.type.startsWith(PREFIX)) return;
+      if (typeof data.type !== "string" || !ALLOWED_FROM_PARENT.has(data.type)) return;
       if (JSON.stringify(data).length > MAX_MESSAGE_LENGTH) return;
+
       if (data.type === "bg:init") {
-        const { theme, lang, size } = data;
-        handler({ type: data.type, theme, lang, size });
-      } else if (data.type === "bg:reset" || data.type === "bg:resize") {
+        handler({
+          type: data.type,
+          theme: data.theme,
+          lang: data.lang,
+          size: data.size
+        });
+      } else if (data.type === "bg:reset") {
         handler({ type: data.type });
       }
     });
