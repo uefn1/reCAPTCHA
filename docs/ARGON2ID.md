@@ -3,8 +3,8 @@
 - Package: `argon2id` 1.0.1（MIT）
 - Source: `src/argon2id-worker.js`
 - Build output: `argon2id-worker.bundle.js`
-- Parameters: 32 MiB / 2 passes / parallelism 1 / 32-byte output
-- Post-processing: 64 rounds of SHA-256 chaining
+- Parameters: 64 MiB / 3 passes / parallelism 1 / 32-byte output
+- Post-processing: 128 rounds of SHA-256 chaining
 
 Build with `npm install && npm run build`. The generated bundle is loaded locally; runtime CDN access is not used.
 
